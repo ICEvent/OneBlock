@@ -1,10 +1,11 @@
+import {validateProposal} from './validate.mjs';
 import {createHash} from 'node:crypto';
 const fingerprint=a=>createHash('sha256').update(JSON.stringify([a.namespace,a.kind,a.subject,a.content])).digest('hex');
 export class MemoryRepository {
  #owner; #atoms=new Map(); #forgotten=new Set();
  constructor(ownerId){if(typeof ownerId!=='string'||!ownerId.trim())throw new Error('Missing owner');this.#owner=ownerId;}
  stage(atom){
-  if(!atom||atom.ownerId!==this.#owner||atom.status!=='proposed'||atom.revision!==1||atom.schemaVersion!=='0.1'||typeof atom.id!=='string'||!atom.id||typeof atom.content!=='string'||!atom.content.trim()||typeof atom.namespace!=='string'||typeof atom.kind!=='string'||typeof atom.subject!=='string'||!Array.isArray(atom.provenance)||!atom.provenance.length)throw new Error('Invalid proposal');
+  validateProposal(atom,this.#owner);
   const key=fingerprint(atom);
   if(this.#forgotten.has(key)||this.#atoms.has(atom.id)||[...this.#atoms.values()].some(a=>fingerprint(a)===key))return false;
   this.#atoms.set(atom.id,structuredClone(atom));return true;
