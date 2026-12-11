@@ -1,0 +1,39 @@
+import {readFile,writeFile,rename,unlink,open} from 'node:fs/promises';
+import {randomUUID} from 'node:crypto';
+import {MemoryRepository} from '../sdk/memory/repository.mjs';
+import {MemoryCollections} from '../sdk/memory/collections.mjs';
+import {createMemoryBackup,restoreMemoryBackup} from '../sdk/memory/backup.mjs';
+import {stageMemoryImport} from '../sdk/memory/import.mjs';
+import {buildContext} from '../sdk/memory/context.mjs';
+import {exportPortable} from '../sdk/memory/portable.mjs';
+const [cmd,...args]=process.argv.slice(2);
+const help='Commands: init, import FILE SOURCE [NAMESPACE] [text|json|markdown], list, review ID REV accept|reject, search NAMESPACE QUERY, history ID, forget ID REV, collection-create NAME, collection-add COLLECTION ID, collections, backup FILE, restore FILE, export NAMESPACE FILE';
+async function main(){
+ if(!cmd||cmd==='help'){console.log(help);return;}
+ const path=process.env.ONEBLOCK_MEMORY_FILE,owner=process.env.ONEBLOCK_MEMORY_OWNER,keyPath=process.env.ONEBLOCK_MEMORY_KEY_FILE;
+ if(!path||!owner||!keyPath)throw Error('Set ONEBLOCK_MEMORY_FILE, ONEBLOCK_MEMORY_OWNER and ONEBLOCK_MEMORY_KEY_FILE');
+ const key=await readFile(keyPath);if(key.length!==32)throw Error('Key file must contain 32 raw bytes');
+ const out=v=>console.log(JSON.stringify(v,null,2));
+ const encode=(r,c)=>JSON.stringify(createMemoryBackup(r,c,key));
+ const load=async p=>restoreMemoryBackup(JSON.parse(await readFile(p,'utf8')),owner,key);
+ const exclusive=async(p,data)=>writeFile(p,data,{flag:'wx',mode:0o600});
+ const save=async(r,c)=>{const tmp=path+'.'+randomUUID()+'.tmp';let h;try{h=await open(tmp,'wx',0o600);await h.writeFile(encode(r,c));await h.sync();await h.close();h=undefined;await rename(tmp,path);}finally{if(h)await h.close();await unlink(tmp).catch(e=>{if(e.code!=='ENOENT')throw e;});}};
+ if(cmd==='init'){const r=new MemoryRepository(owner);await exclusive(path,encode(r,new MemoryCollections(r)));return;}
+ if(cmd==='restore'){const {repo,collections}=await load(args[0]);await exclusive(path,encode(repo,collections));return;}
+ const {repo:r,collections:c}=await load(path);
+ switch(cmd){
+ case 'import':{const [file,sourceId,namespace='personal',format='text']=args;const atoms=stageMemoryImport(await readFile(file,'utf8'),{ownerId:owner,sourceId,namespace,format});let staged=0;for(const a of atoms)if(r.stage(a))staged++;await save(r,c);out({staged});break;}
+ case 'list':out(r.list());break;
+ case 'review':{if(!['accept','reject'].includes(args[2]))throw Error('Expected accept or reject');r.review(args[0],Number(args[1]),args[2]==='accept');await save(r,c);break;}
+ case 'search':out(buildContext(r,{namespaces:[args[0]],query:args.slice(1).join(' ')}));break;
+ case 'history':out(r.history(args[0]));break;
+ case 'forget':r.forget(args[0],Number(args[1]));await save(r,c);break;
+ case 'collection-create':{const id=c.create(args.join(' '));await save(r,c);out({id});break;}
+ case 'collection-add':c.add(args[0],args[1]);await save(r,c);break;
+ case 'collections':out(c.list());break;
+ case 'backup':await exclusive(args[0],encode(r,c));break;
+ case 'export':await exclusive(args[1],JSON.stringify(exportPortable(r,{namespaces:[args[0]],collections:c}),null,2));break;
+ default:throw Error(help);
+ }
+}
+main().catch(e=>{console.error(e.message);process.exitCode=1;});
