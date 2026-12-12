@@ -3,3 +3,5 @@ Reference: ICEvent/icestorage PR #69, feat/typed-storage-registry-v1, f01f7b37c2
 
 ## Main branch synchronization
 IceStorage main bd33ed61f158dbc5fc1eb53ef34cdad826bea450 includes object binding, instance ACL, audit and quota APIs. These apply to General v1 only; ice.memory remains registration-only in StorageTypeRegistry.mo. Discovery reports type readiness and local actor method presence separately. Method presence is not proof of live deployment or permission. Memory transport remains disabled. Do not use General ACL as a substitute for OMP grants or bypass specialized instance restrictions. Live deployment and generated actor integration remain unverified.
+
+Scoped upload is also present on the pinned main: beginStorageObjectUpload, listPendingStorageUploads, getObjectStorageKey. Container gates scoped upload on generalInstance; specialized Memory remains disabled. Future Memory adapter must use scoped begin with durable clientRequestId, verify finalized StorageKey, and use scoped reads; never upload then bind as fallback. Preserve uncertain upload intent for recovery. Actor method discovery is not runtime proof.
