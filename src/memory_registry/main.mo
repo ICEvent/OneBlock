@@ -62,9 +62,10 @@ persistent actor {
   verifiedEpochs := Trie.put(verifiedEpochs,key(owner),Principal.equal,epoch(caller)).0;
   #ok(next)
  };
- public shared query ({caller}) func isBindingVerified() : async Bool {
-  switch (lookup(caller)) { case (?b) b.status == #active and trusted(b.storageCanister) and Trie.get(verifiedEpochs,key(caller),Principal.equal) == ?epoch(b.storageCanister); case null false }
+ func verified(owner : Principal) : Bool {
+  switch (lookup(owner)) { case (?b) b.status == #active and trusted(b.storageCanister) and Trie.get(verifiedEpochs,key(owner),Principal.equal) == ?epoch(b.storageCanister); case null false }
  };
+ public shared query ({caller}) func isBindingVerified() : async Bool { verified(caller) };
  public type Operation = { #read; #search; #propose };
  public type Grant = { owner : Principal; grantee : Principal; namespace : Text; operations : [Operation]; expiresAt : Int; maxRecords : Nat; bindingRevision : Nat; revision : Nat; revoked : Bool };
  public type GrantResult = { #ok : Grant; #err : Text };
@@ -101,6 +102,15 @@ persistent actor {
     saveGrant(next); #ok(next)
    }
   }
+ };
+ // Eligibility only: does not release ciphertext, keys or plaintext.
+ public shared query ({caller}) func checkGrantEligibility(owner : Principal, namespace : Text, operation : Operation, requestedRecords : Nat) : async Bool {
+  if (Principal.isAnonymous(caller) or not verified(owner) or requestedRecords == 0) return false;
+  let binding = switch (lookup(owner)) { case null return false; case (?b) b };
+  let g = switch (grantLookup(owner,caller)) { case null return false; case (?value) value };
+  if (g.revoked or g.expiresAt <= Time.now() or g.bindingRevision != binding.revision or g.namespace != namespace or requestedRecords > g.maxRecords) return false;
+  for (op in g.operations.vals()) { if (op == operation) return true };
+  false
  };
  // Verified ownership does not authorize data access. Keep closed until enforcement exists.
  public shared query func canAccessMemory(_owner : Principal, _namespace : Text, _operation : Operation) : async Bool { false };
