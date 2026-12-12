@@ -17,6 +17,10 @@
     "proof_registry": {
       "main": "src/proof_registry/main.mo",
       "type": "motoko"
+    },
+    "memory_registry": {
+      "main": "src/memory_registry/main.mo",
+      "type": "motoko"
     }
   },
   "defaults": {
