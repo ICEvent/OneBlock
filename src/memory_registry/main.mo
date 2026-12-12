@@ -1,3 +1,5 @@
+import Array "mo:base/Array";
+import Blob "mo:base/Blob";
 import Prim "mo:prim";
 import Principal "mo:base/Principal";
 import Text "mo:base/Text";
@@ -135,6 +137,37 @@ persistent actor {
   let b = switch (lookup(owner)) { case null return false; case (?v) v };
   if (g.gateway != caller or g.bindingRevision != b.revision) return false;
   eligible(agent,owner,namespace,operation,requestedRecords)
+ };
+ // Self-enrolled raw Ed25519 public keys; null revokes.
+ var agentKeys : Trie.Trie<Principal, Blob> = Trie.empty();
+ public shared ({caller}) func setAgentKey(value : ?Blob) : async Bool {
+  if (Principal.isAnonymous(caller)) return false;
+  switch (value) {
+   case null { agentKeys := Trie.remove(agentKeys,key(caller),Principal.equal).0; true };
+   case (?v) {
+    if (v.size() != 32) return false;
+    agentKeys := Trie.put(agentKeys,key(caller),Principal.equal,v).0; true
+   }
+  }
+ };
+ public shared func getAgentKey(agent : Principal) : async ?Blob {
+  Trie.get(agentKeys,key(agent),Principal.equal)
+ };
+ // Bounded replay window per agent, shared across gateway instances.
+ var nonces : Trie.Trie<Principal, [(Blob, Int)]> = Trie.empty();
+ public shared ({caller}) func consumeGatewayNonce(owner : Principal, agent : Principal, namespace : Text, operation : Operation, requestedRecords : Nat, expectedKey : Blob, nonce : Blob, expiresAt : Int) : async Bool {
+  let g = switch (Trie.get(gateways,key(owner),Principal.equal)) { case null return false; case (?v) v };
+  let b = switch (lookup(owner)) { case null return false; case (?v) v };
+  if (g.gateway != caller or g.bindingRevision != b.revision or not eligible(agent,owner,namespace,operation,requestedRecords)) return false;
+  if (Trie.get(agentKeys,key(agent),Principal.equal) != ?expectedKey or nonce.size() != 32) return false;
+  let now = Time.now();
+  if (expiresAt <= now or expiresAt > now + 121_000_000_000) return false;
+  let old = switch (Trie.get(nonces,key(agent),Principal.equal)) { case null []; case (?v) v };
+  let live = Array.filter<(Blob, Int)>(old,func(v) { v.1 > now });
+  for (v in live.vals()) { if (v.0 == nonce) return false };
+  if (live.size() >= 256) return false;
+  nonces := Trie.put(nonces,key(agent),Principal.equal,Array.append(live,[(nonce,expiresAt)])).0;
+  true
  };
  // Verified ownership does not authorize data access. Keep closed until enforcement exists.
  public shared query func canAccessMemory(_owner : Principal, _namespace : Text, _operation : Operation) : async Bool { false };
