@@ -104,13 +104,37 @@ persistent actor {
   }
  };
  // Eligibility only: does not release ciphertext, keys or plaintext.
- public shared query ({caller}) func checkGrantEligibility(owner : Principal, namespace : Text, operation : Operation, requestedRecords : Nat) : async Bool {
+ func eligible(caller : Principal, owner : Principal, namespace : Text, operation : Operation, requestedRecords : Nat) : Bool {
   if (Principal.isAnonymous(caller) or not verified(owner) or requestedRecords == 0) return false;
   let binding = switch (lookup(owner)) { case null return false; case (?b) b };
   let g = switch (grantLookup(owner,caller)) { case null return false; case (?value) value };
   if (g.revoked or g.expiresAt <= Time.now() or g.bindingRevision != binding.revision or g.namespace != namespace or requestedRecords > g.maxRecords) return false;
   for (op in g.operations.vals()) { if (op == operation) return true };
   false
+ };
+ public shared query ({caller}) func checkGrantEligibility(owner : Principal, namespace : Text, operation : Operation, requestedRecords : Nat) : async Bool {
+  eligible(caller,owner,namespace,operation,requestedRecords)
+ };
+ // Owner explicitly selects a gateway for the current verified binding revision.
+ var gateways : Trie.Trie<Principal, { gateway : Principal; bindingRevision : Nat }> = Trie.empty();
+ public shared ({caller}) func setMemoryGateway(gateway : ?Principal, expectedRevision : Nat) : async Bool {
+  if (Principal.isAnonymous(caller)) return false;
+  let binding = switch (lookup(caller)) { case null return false; case (?b) b };
+  if (binding.revision != expectedRevision) return false;
+  switch (gateway) {
+   case null { gateways := Trie.remove(gateways,key(caller),Principal.equal).0; true };
+   case (?p) {
+    if (Principal.isAnonymous(p) or not verified(caller)) return false;
+    gateways := Trie.put(gateways,key(caller),Principal.equal,{gateway=p;bindingRevision=binding.revision}).0;
+    true
+   }
+  }
+ };
+ public shared ({caller}) func checkGatewayGrant(owner : Principal, agent : Principal, namespace : Text, operation : Operation, requestedRecords : Nat) : async Bool {
+  let g = switch (Trie.get(gateways,key(owner),Principal.equal)) { case null return false; case (?v) v };
+  let b = switch (lookup(owner)) { case null return false; case (?v) v };
+  if (g.gateway != caller or g.bindingRevision != b.revision) return false;
+  eligible(agent,owner,namespace,operation,requestedRecords)
  };
  // Verified ownership does not authorize data access. Keep closed until enforcement exists.
  public shared query func canAccessMemory(_owner : Principal, _namespace : Text, _operation : Operation) : async Bool { false };
