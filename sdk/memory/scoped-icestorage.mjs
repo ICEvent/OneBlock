@@ -7,7 +7,7 @@ function checkHash(value,hash){if(!Array.isArray(value)||value.length!==1||!Buff
 // Actor must be authenticated as the storage owner. No plaintext leaves this adapter.
 export class ScopedMemoryObjects{
  constructor(actor,storage){if(!storage?.owner?.principal||!storage.storageId)throw Error('Explicit storage key required');this.actor=actor;this.storage=storage;}
- async verifyBinding(id){const k=unwrap(await this.actor.getObjectStorageKey(id));if(k.storageId!==this.storage.storageId||k.owner?.principal?.toText()!==this.storage.owner.principal.toText())throw Error('Memory storage binding mismatch');}
+ async verifyBinding(id){const result=await this.actor.getObjectStorageKey(id);if(!Array.isArray(result)||result.length!==1)throw Error('Memory storage binding unavailable');const k=result[0];if(k.storageId!==this.storage.storageId||k.owner?.principal?.toText()!==this.storage.owner.principal.toText())throw Error('Memory storage binding mismatch');}
  prepare(repo,collections,key){return {bytes:Buffer.from(JSON.stringify(createMemoryBackup(repo,collections,key))),requestId:randomUUID()};}
  async uploadPrepared({bytes,requestId}){
   bytes=Buffer.from(bytes);if(!requestId||bytes.length<1)throw Error('Invalid prepared upload');
@@ -16,7 +16,7 @@ export class ScopedMemoryObjects{
   const session=unwrap(await this.actor.beginStorageObjectUpload(this.storage.storageId,{size:BigInt(bytes.length),mimeType:MIME,fileName:[],sha256:[hash],clientRequestId:[requestId]}));
   if(typeof session.sessionId!=='string'||typeof session.objectId!=='string'||session.size!==BigInt(bytes.length)||session.chunkCount!==BigInt(count))throw Error('Invalid upload session');
   if(!Object.hasOwn(session.status??{},'complete')) for(let i=0;i<count;i++)unwrap(await this.actor.uploadObjectChunk(session.sessionId,BigInt(i+1),bytes.subarray(i*CHUNK,(i+1)*CHUNK)));
-  const done=unwrap(await this.actor.finalizeObjectUpload(session.sessionId));
+  const done=Object.hasOwn(session.status??{},'complete')?session:unwrap(await this.actor.finalizeObjectUpload(session.sessionId));
   if(!Object.hasOwn(done.status??{},'complete')||done.objectId!==session.objectId)throw Error('Upload not complete');
   await this.verifyBinding(done.objectId);
   return {objectId:done.objectId,size:bytes.length,sha256:hash.toString('hex')};
