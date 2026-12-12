@@ -18,7 +18,7 @@ export class MemoryRepository {
   if(proposal.namespace!==old.namespace||proposal.kind!==old.kind||proposal.subject!==old.subject)throw new Error('Revision identity mismatch');
   const key=fingerprint(proposal);
   if(this.#forgotten.has(key)||[...this.#atoms.values()].some(a=>a.id!==id&&fingerprint(a)===key))throw new Error('Duplicate or suppressed revision');
-  const provenance=[...new Map([...old.provenance,...proposal.provenance].map(p=>[JSON.stringify([p.sourceId,p.resourceId,p.assertionType]),p])).values()];
+  const provenance=[...new Map([...(old.content===proposal.content?old.provenance:[]),...proposal.provenance].map(p=>[JSON.stringify([p.sourceId,p.resourceId,p.assertionType]),p])).values()];
   const next={...structuredClone(proposal),id,status:'active',revision:old.revision+1,provenance:structuredClone(provenance)};
   this.#history.set(id,[...(this.#history.get(id)||[]),structuredClone(old)]);
   this.#atoms.set(id,next);return structuredClone(next);
