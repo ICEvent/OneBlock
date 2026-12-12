@@ -13,7 +13,7 @@ test('reconciliation is nonmutating and updates require explicit acceptance',()=
  assert.throws(()=>acceptReconciliation(r,b,plan));
  const c=make('complete','c'),merge=reconcileMemory(r,c);
  assert.equal(merge.action,'merge_provenance');acceptReconciliation(r,c,merge);
- assert.equal(r.list()[0].provenance.length,3);
+ assert.deepEqual(r.list()[0].provenance.map(p=>p.sourceId),['b','c']);
  r.forget(a.id,4);assert.equal(reconcileMemory(r,b).action,'blocked');
 });
 test('conflicting facts and independent experiences are distinguished',()=>{
