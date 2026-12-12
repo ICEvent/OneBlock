@@ -7,6 +7,18 @@ export class MemoryStorageDiscovery {
   if(!actor||!owner||!network||!canisterId)throw Error('Explicit storage endpoint and owner required');
   this.actor=actor;this.owner=owner;this.network=network;this.canisterId=canisterId;
  }
+ async capabilities(){
+  const types=await this.actor.listStorageTypes();
+  if(!Array.isArray(types))throw Error('Invalid storage type registry');
+  const memory=types.find(t=>t.id===TYPE);
+  return {memoryRegistered:!!memory,memoryDataPlaneReady:memory?.dataPlaneReady===true,
+   memoryTypeVersion:memory?String(memory.version):null,
+   instanceObjectBinding:typeof this.actor.bindObjectToStorage==='function',
+   instanceAcl:['grantStorageAccess','revokeStorageAccess','listStorageObjects','readStorageObjectChunk'].every(m=>typeof this.actor[m]==='function'),
+   instanceQuota:['getStorageInstanceUsage','setStorageInstanceQuota'].every(m=>typeof this.actor[m]==='function'),
+   instanceAudit:typeof this.actor.listStorageAccessAudit==='function',
+   memoryTransportReady:false};
+ }
  async list(){
   const instances=await this.actor.listStorageInstances();
   return instances.filter(i=>i.storageType===TYPE&&instanceOwner(i)===this.owner);
