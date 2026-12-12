@@ -7,7 +7,8 @@ test('explicit revision retains history and provenance',()=>{
  const r=new MemoryRepository('owner'),a=make('Old synthetic state','first'),b=make('New synthetic state','second');
  r.stage(a);r.review(a.id,1,true);
  const next=r.revise(a.id,2,b);
- assert.equal(next.revision,3);assert.equal(next.provenance.length,2);
+ assert.equal(next.revision,3);assert.deepEqual(next.provenance,b.provenance);
+ assert.deepEqual(r.history(a.id)[0].provenance,a.provenance);
  assert.equal(r.history(a.id)[0].content,a.content);
  assert.throws(()=>r.revise(a.id,2,b));
  const restored=MemoryRepository.restore(r.snapshot(),'owner');
