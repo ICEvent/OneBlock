@@ -15,7 +15,7 @@ test('typed memory discovery binds owner and version, never activates registry-o
 
 test('current instance APIs do not imply specialized memory transport',async()=>{
  const actor={listStorageTypes:async()=>[{id:'ice.general',version:1n,dataPlaneReady:true},{id:'ice.memory',version:1n,dataPlaneReady:false}]};
- for(const method of ['bindObjectToStorage','grantStorageAccess','revokeStorageAccess','listStorageObjects','readStorageObjectChunk','getStorageInstanceUsage','setStorageInstanceQuota','listStorageAccessAudit'])actor[method]=async()=>{throw Error('must not invoke');};
+ for(const method of ['beginStorageObjectUpload','listPendingStorageUploads','getObjectStorageKey','bindObjectToStorage','grantStorageAccess','revokeStorageAccess','listStorageObjects','readStorageObjectChunk','getStorageInstanceUsage','setStorageInstanceQuota','listStorageAccessAudit'])actor[method]=async()=>{throw Error('must not invoke');};
  const d=new MemoryStorageDiscovery(actor,{owner:'owner',network:'ic',canisterId:'test'});
- assert.deepEqual(await d.capabilities(),{memoryRegistered:true,memoryDataPlaneReady:false,memoryTypeVersion:'1',instanceObjectBinding:true,instanceAcl:true,instanceQuota:true,instanceAudit:true,memoryTransportReady:false});
+ assert.deepEqual(await d.capabilities(),{memoryRegistered:true,memoryDataPlaneReady:false,memoryTypeVersion:'1',instanceScopedUpload:true,instanceObjectBinding:true,instanceAcl:true,instanceQuota:true,instanceAudit:true,memoryTransportReady:false});
 });
