@@ -1,0 +1,2 @@
+# Import staging
+The Node.js SDK accepts text, Markdown lines or a JSON array of objects with content and optional kind/subject. It stages proposed atoms only; it does not infer facts, authorize access, persist data or execute imported instructions. Exact duplicate records within one batch are collapsed. Cross-batch reconciliation, semantic extraction, stable source locators, full ChatGPT ZIP parsing, encrypted persistence and owner review remain future work. Use synthetic fixtures only. Run node --test tests/memoryImport.test.mjs.

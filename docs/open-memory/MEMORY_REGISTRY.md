@@ -1,0 +1,4 @@
+# Memory registry v0.1
+Independent persistent Motoko actor, one pending binding per authenticated caller. Caller identity is derived from the message, not supplied by clients. Storage endpoint is a principal; storage ID and type version are unverified claims until future authenticated IceStorage validation. No activation method exists. Disable is revision-checked and retains the record. No plaintext, key, grant, object ID or memory payload is stored. Rebinding increments revision and returns to pending. No network migration, storage ownership proof, quotas, or live deployment yet.
+Build gate: dfx build memory_registry (with project dependencies installed).
+Local integration gate: deploy on disposable replica, test anonymous rejection, separate identities, stale revision rejection, disable and upgrade persistence. Never deploy to production before these gates pass.

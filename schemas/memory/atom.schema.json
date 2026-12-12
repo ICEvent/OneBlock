@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MemoryAtom draft 0.1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "ownerId",
+    "namespace",
+    "kind",
+    "subject",
+    "content",
+    "provenance",
+    "revision",
+    "status"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "0.1"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ownerId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "namespace": {
+      "type": "string",
+      "minLength": 1
+    },
+    "kind": {
+      "enum": [
+        "fact",
+        "experience",
+        "preference",
+        "knowledge",
+        "goal",
+        "decision",
+        "requirement",
+        "state",
+        "relationship",
+        "reflection",
+        "instruction",
+        "pattern"
+      ]
+    },
+    "subject": {
+      "type": "string",
+      "minLength": 1
+    },
+    "content": {},
+    "provenance": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "sourceId",
+          "resourceId",
+          "assertionType"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "sourceId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "resourceId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "assertionType": {
+            "enum": [
+              "self_reported",
+              "observed",
+              "inferred",
+              "attested",
+              "unknown"
+            ]
+          }
+        }
+      }
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "status": {
+      "enum": [
+        "proposed",
+        "active",
+        "disputed",
+        "superseded",
+        "archived"
+      ]
+    }
+  }
+}
