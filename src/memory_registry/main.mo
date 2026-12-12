@@ -37,9 +37,15 @@ persistent actor {
  };
 
  // Controllers explicitly approve providers; no self-registration.
+ var providerEpochs : Trie.Trie<Principal, Nat> = Trie.empty();
+ var verifiedEpochs : Trie.Trie<Principal, Nat> = Trie.empty();
+ func epoch(p : Principal) : Nat { switch (Trie.get(providerEpochs,key(p),Principal.equal)) { case null 0; case (?n) n } };
  var providers : Trie.Trie<Principal, Bool> = Trie.empty();
  public shared ({caller}) func setTrustedProvider(provider : Principal, enabled : Bool) : async Bool {
   if (not (Prim.isController(caller)) or Principal.isAnonymous(provider)) return false;
+  if (trusted(provider) != enabled) {
+   providerEpochs := Trie.put(providerEpochs,key(provider),Principal.equal,epoch(provider)+1).0;
+  };
   providers := Trie.put(providers,key(provider),Principal.equal,enabled).0;
   true
  };
@@ -53,10 +59,11 @@ persistent actor {
   if (Time.now() > old.updatedAt + 600_000_000_000) return #err("binding expired");
   let next : Binding = { old with status = #active; revision = old.revision + 1; updatedAt = Time.now() };
   bindings := Trie.put(bindings,key(owner),Principal.equal,next).0;
+  verifiedEpochs := Trie.put(verifiedEpochs,key(owner),Principal.equal,epoch(caller)).0;
   #ok(next)
  };
  public shared query ({caller}) func isBindingVerified() : async Bool {
-  switch (lookup(caller)) { case (?b) b.status == #active and trusted(b.storageCanister); case null false }
+  switch (lookup(caller)) { case (?b) b.status == #active and trusted(b.storageCanister) and Trie.get(verifiedEpochs,key(caller),Principal.equal) == ?epoch(b.storageCanister); case null false }
  };
  public type Operation = { #read; #search; #propose };
  public type Grant = { owner : Principal; grantee : Principal; namespace : Text; operations : [Operation]; expiresAt : Int; maxRecords : Nat; bindingRevision : Nat; revision : Nat; revoked : Bool };
