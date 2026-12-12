@@ -12,3 +12,10 @@ test('typed memory discovery binds owner and version, never activates registry-o
  type.version=2n;await assert.rejects(()=>d.bind('ice-instance:1'),/mismatch/);
  type.version=1n;instance.key.owner.principal={toText:()=> 'other'};await assert.rejects(()=>d.bind('ice-instance:1'),/mismatch/);
 });
+
+test('current instance APIs do not imply specialized memory transport',async()=>{
+ const actor={listStorageTypes:async()=>[{id:'ice.general',version:1n,dataPlaneReady:true},{id:'ice.memory',version:1n,dataPlaneReady:false}]};
+ for(const method of ['bindObjectToStorage','grantStorageAccess','revokeStorageAccess','listStorageObjects','readStorageObjectChunk','getStorageInstanceUsage','setStorageInstanceQuota','listStorageAccessAudit'])actor[method]=async()=>{throw Error('must not invoke');};
+ const d=new MemoryStorageDiscovery(actor,{owner:'owner',network:'ic',canisterId:'test'});
+ assert.deepEqual(await d.capabilities(),{memoryRegistered:true,memoryDataPlaneReady:false,memoryTypeVersion:'1',instanceObjectBinding:true,instanceAcl:true,instanceQuota:true,instanceAudit:true,memoryTransportReady:false});
+});
