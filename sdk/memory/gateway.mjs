@@ -5,7 +5,7 @@ export function createMemoryGateway({authenticate,authorize,loadRepository,audit
  return async function context(request,credential){
   const {owner,namespace,maxRecords,query=''}=request??{};
   if(typeof owner!=='string'||!owner||typeof namespace!=='string'||!namespace||namespace==='*'||!Number.isSafeInteger(maxRecords)||maxRecords<1||maxRecords>100||typeof query!=='string'||query.length>1024)throw Error('Invalid request');
-  const agent=await authenticate(credential);
+  const agent=await authenticate({owner,namespace,maxRecords,query},credential);
   if(typeof agent!=='string'||!agent||agent==='2vxsx-fae')throw Error('Access denied');
   const scope=Object.freeze({owner,agent,namespace,operation:query?'search':'read',requestedRecords:maxRecords});
   const allowed=async()=>{if(await authorize(scope)!==true)throw Error('Access denied');};
