@@ -16,7 +16,7 @@ export function createGatewayAuthenticator({audience,resolveKey,consumeNonce,clo
   if(key.asymmetricKeyType!=='ed25519'||!verify(null,signedRequestBytes({audience,agent,owner,namespace,maxRecords,query,issuedAt,nonce}),key,Buffer.from(signature,'hex')))throw Error('Access denied');
   if(Math.abs(clock()-issuedAt)>60000)throw Error('Access denied');
   const replayKey=createHash('sha256').update(JSON.stringify([audience,agent,nonce])).digest('hex');
-  if(await consumeNonce(replayKey,issuedAt+60001)!==true)throw Error('Access denied');
+  if(await consumeNonce(replayKey,issuedAt+60001,{agent,owner,namespace,maxRecords,query,enrolled})!==true)throw Error('Access denied');
   return agent;
  };
 }
