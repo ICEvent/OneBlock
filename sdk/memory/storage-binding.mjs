@@ -13,6 +13,7 @@ export class MemoryStorageDiscovery {
   const memory=types.find(t=>t.id===TYPE);
   return {memoryRegistered:!!memory,memoryDataPlaneReady:memory?.dataPlaneReady===true,
    memoryTypeVersion:memory?String(memory.version):null,
+   instanceScopedUpload:['beginStorageObjectUpload','listPendingStorageUploads','getObjectStorageKey'].every(m=>typeof this.actor[m]==='function'),
    instanceObjectBinding:typeof this.actor.bindObjectToStorage==='function',
    instanceAcl:['grantStorageAccess','revokeStorageAccess','listStorageObjects','readStorageObjectChunk'].every(m=>typeof this.actor[m]==='function'),
    instanceQuota:['getStorageInstanceUsage','setStorageInstanceQuota'].every(m=>typeof this.actor[m]==='function'),
