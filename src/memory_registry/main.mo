@@ -1,10 +1,11 @@
+import Prim "mo:prim";
 import Principal "mo:base/Principal";
 import Text "mo:base/Text";
 import Trie "mo:base/Trie";
 import Time "mo:base/Time";
 
 persistent actor {
- public type Binding = { owner : Principal; storageCanister : Principal; storageId : Text; typeVersion : Nat; revision : Nat; updatedAt : Int; status : { #pending; #disabled } };
+ public type Binding = { owner : Principal; storageCanister : Principal; storageId : Text; typeVersion : Nat; revision : Nat; updatedAt : Int; status : { #pending; #disabled; #active } };
  public type Result = { #ok : Binding; #err : Text };
  var bindings : Trie.Trie<Principal, Binding> = Trie.empty();
  func key(p : Principal) : Trie.Key<Principal> { { key = p; hash = Principal.hash(p) } };
@@ -35,6 +36,28 @@ persistent actor {
   }
  };
 
+ // Controllers explicitly approve providers; no self-registration.
+ var providers : Trie.Trie<Principal, Bool> = Trie.empty();
+ public shared ({caller}) func setTrustedProvider(provider : Principal, enabled : Bool) : async Bool {
+  if (not (Prim.isController(caller)) or Principal.isAnonymous(provider)) return false;
+  providers := Trie.put(providers,key(provider),Principal.equal,enabled).0;
+  true
+ };
+ func trusted(p : Principal) : Bool {
+  switch (Trie.get(providers,key(p),Principal.equal)) { case (?true) true; case (_) false }
+ };
+ public shared ({caller}) func attestMemoryBinding(owner : Principal, storageId : Text, typeVersion : Nat, expectedRevision : Nat) : async Result {
+  if (not trusted(caller)) return #err("untrusted provider");
+  let old = switch (lookup(owner)) { case null return #err("not found"); case (?b) b };
+  if (old.status != #pending or old.storageCanister != caller or old.storageId != storageId or old.typeVersion != typeVersion or old.revision != expectedRevision) return #err("binding mismatch");
+  if (Time.now() > old.updatedAt + 600_000_000_000) return #err("binding expired");
+  let next : Binding = { old with status = #active; revision = old.revision + 1; updatedAt = Time.now() };
+  bindings := Trie.put(bindings,key(owner),Principal.equal,next).0;
+  #ok(next)
+ };
+ public shared query ({caller}) func isBindingVerified() : async Bool {
+  switch (lookup(caller)) { case (?b) b.status == #active and trusted(b.storageCanister); case null false }
+ };
  public type Operation = { #read; #search; #propose };
  public type Grant = { owner : Principal; grantee : Principal; namespace : Text; operations : [Operation]; expiresAt : Int; maxRecords : Nat; bindingRevision : Nat; revision : Nat; revoked : Bool };
  public type GrantResult = { #ok : Grant; #err : Text };
@@ -72,6 +95,6 @@ persistent actor {
    }
   }
  };
- // No verified active binding exists in v0.1. Never authorize data access.
+ // Verified ownership does not authorize data access. Keep closed until enforcement exists.
  public shared query func canAccessMemory(_owner : Principal, _namespace : Text, _operation : Operation) : async Bool { false };
 }
