@@ -7,6 +7,8 @@ const operation=q=>q?'search':'read';
 // principal parses canonical principal text using the ICP SDK.
 export function createIcpMemoryGateway({actor,principal,audience,loadRepository,audit}){
  const parse=s=>{const p=principal(s);if(p.toText()!==s)throw Error('Invalid principal');return p;};
+ return async function handle(request,credential){
+ let authenticatedKey;
  const authenticate=createGatewayAuthenticator({
   audience,
   async resolveKey(agent){
@@ -16,10 +18,17 @@ export function createIcpMemoryGateway({actor,principal,audience,loadRepository,
   },
   async consumeNonce(hash,expiresAt,s){
    const raw=createPublicKey(s.enrolled).export({format:'der',type:'spki'}).subarray(-32);
+   authenticatedKey=Buffer.from(raw);
    return actor.consumeGatewayNonce(parse(s.owner),parse(s.agent),s.namespace,{[operation(s.query)]:null},BigInt(s.maxRecords),raw,Buffer.from(hash,'hex'),BigInt(expiresAt)*1000000n);
   }
  });
- return createMemoryGateway({authenticate,loadRepository,audit,
-  authorize:s=>actor.checkGatewayGrant(parse(s.owner),parse(s.agent),s.namespace,{[s.operation]:null},BigInt(s.requestedRecords))
+ const gateway=createMemoryGateway({authenticate,loadRepository,audit,
+  async authorize(s){
+   const current=await actor.getAgentKey(parse(s.agent));
+   if(!authenticatedKey||current.length!==1||!authenticatedKey.equals(Buffer.from(current[0])))return false;
+   return actor.checkGatewayGrant(parse(s.owner),parse(s.agent),s.namespace,{[s.operation]:null},BigInt(s.requestedRecords));
+  }
  });
+ return gateway(request,credential);
+ };
 }
