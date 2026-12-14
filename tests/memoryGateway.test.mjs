@@ -7,7 +7,7 @@ function fixture(){
  const {publicKey,privateKey}=generateKeyPairSync('ed25519');
  let key=publicKey.export({type:'spki',format:'der'}).subarray(-32),allowed=true;
  const seen=new Set(),audience='https://gateway.example',request={owner:'owner',namespace:'personal',maxRecords:1,query:''};
- const actor={async getAgentKey(p){return p.toText()==='agent'&&key?[key]:[];},async consumeGatewayNonce(o,a,n,op,count,k,h){const id=Buffer.from(h).toString('hex');if(!allowed||o.toText()!=='owner'||n!=='personal'||count>1n||!key?.equals(Buffer.from(k))||seen.has(id))return false;seen.add(id);return true;},async checkGatewayGrant(){return allowed;}};
+ const actor={async getAgentKey(p){return p.toText()==='agent'&&key?[key]:[];},async consumeGatewayNonce(o,a,n,op,count,k,h){const id=Buffer.from(h).toString('hex');if(!allowed||o.toText()!=='owner'||n!=='personal'||count>1n||!key?.equals(Buffer.from(k))||seen.has(id))return false;seen.add(id);return true;},async checkGatewayDelivery(o,a,n,op,count,k){return allowed&&!!key&&key.equals(Buffer.from(k));}};
  const repo={snapshot:()=>({ownerId:'owner'}),list:()=>[{id:'1',status:'active',namespace:'personal',kind:'fact',subject:'test',content:'synthetic',revision:1},{id:'2',status:'active',namespace:'finance',kind:'fact',subject:'private',content:'excluded',revision:1}]};
  let hook=()=>{};
  const gateway=createIcpMemoryGateway({actor,principal:s=>({toText:()=>s}),audience,loadRepository:async()=>repo,audit:async()=>hook()});
