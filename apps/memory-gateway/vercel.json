@@ -1,0 +1,15 @@
+{
+  "framework": null,
+  "buildCommand": "",
+  "installCommand": "npm install --ignore-scripts",
+  "rewrites": [
+    {
+      "source": "/api/health",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/api/memory/:path*",
+      "destination": "/api/index"
+    }
+  ]
+}
