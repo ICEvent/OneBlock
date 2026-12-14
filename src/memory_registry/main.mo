@@ -153,6 +153,14 @@ persistent actor {
  public shared func getAgentKey(agent : Principal) : async ?Blob {
   Trie.get(agentKeys,key(agent),Principal.equal)
  };
+ // Final authorization checks the enrolled key and both grants in one update.
+ public shared ({caller}) func checkGatewayDelivery(owner : Principal, agent : Principal, namespace : Text, operation : Operation, requestedRecords : Nat, expectedKey : Blob) : async Bool {
+  let g = switch (Trie.get(gateways,key(owner),Principal.equal)) { case null return false; case (?v) v };
+  let b = switch (lookup(owner)) { case null return false; case (?v) v };
+  if (g.gateway != caller or g.bindingRevision != b.revision or expectedKey.size() != 32) return false;
+  if (Trie.get(agentKeys,key(agent),Principal.equal) != ?expectedKey) return false;
+  eligible(agent,owner,namespace,operation,requestedRecords)
+ };
  // Bounded replay window per agent, shared across gateway instances.
  var nonces : Trie.Trie<Principal, [(Blob, Int)]> = Trie.empty();
  public shared ({caller}) func consumeGatewayNonce(owner : Principal, agent : Principal, namespace : Text, operation : Operation, requestedRecords : Nat, expectedKey : Blob, nonce : Blob, expiresAt : Int) : async Bool {
