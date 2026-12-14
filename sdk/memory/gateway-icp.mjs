@@ -24,9 +24,8 @@ export function createIcpMemoryGateway({actor,principal,audience,loadRepository,
  });
  const gateway=createMemoryGateway({authenticate,loadRepository,audit,
   async authorize(s){
-   const current=await actor.getAgentKey(parse(s.agent));
-   if(!authenticatedKey||current.length!==1||!authenticatedKey.equals(Buffer.from(current[0])))return false;
-   return actor.checkGatewayGrant(parse(s.owner),parse(s.agent),s.namespace,{[s.operation]:null},BigInt(s.requestedRecords));
+   if(!authenticatedKey)return false;
+   return actor.checkGatewayDelivery(parse(s.owner),parse(s.agent),s.namespace,{[s.operation]:null},BigInt(s.requestedRecords),authenticatedKey);
   }
  });
  return gateway(request,credential);
