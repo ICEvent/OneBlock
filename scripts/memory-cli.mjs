@@ -13,9 +13,19 @@ const help='Commands: init, import FILE SOURCE [NAMESPACE] [text|json|markdown],
 async function main(){
  if(!cmd||cmd==='help'){console.log(help);return;}
  const path=process.env.ONEBLOCK_MEMORY_FILE,owner=process.env.ONEBLOCK_MEMORY_OWNER,keyPath=process.env.ONEBLOCK_MEMORY_KEY_FILE;
+ const out=v=>console.log(JSON.stringify(v,null,2));
+ if(cmd==='storage'&&args[0]==='status'){
+  if(!owner)throw Error('Set ONEBLOCK_MEMORY_OWNER');
+  const runtimePath=process.env.ONEBLOCK_STORAGE_RUNTIME;
+  if(!runtimePath||!isAbsolute(runtimePath))throw Error('Set ONEBLOCK_STORAGE_RUNTIME to a trusted absolute local module path');
+  const runtime=await import(pathToFileURL(runtimePath).href);
+  const commands=await runtime.createCommands({owner});
+  const status=commands.status();
+  if(status.owner!==owner)throw Error('Storage runtime owner mismatch');
+  out(status);return;
+ }
  if(!path||!owner||!keyPath)throw Error('Set ONEBLOCK_MEMORY_FILE, ONEBLOCK_MEMORY_OWNER and ONEBLOCK_MEMORY_KEY_FILE');
  const key=await readFile(keyPath);if(key.length!==32)throw Error('Key file must contain 32 raw bytes');
- const out=v=>console.log(JSON.stringify(v,null,2));
  const encode=(r,c)=>JSON.stringify(createMemoryBackup(r,c,key));
  const load=async p=>restoreMemoryBackup(JSON.parse(await readFile(p,'utf8')),owner,key);
  const exclusive=async(p,data)=>writeFile(p,data,{flag:'wx',mode:0o600});
