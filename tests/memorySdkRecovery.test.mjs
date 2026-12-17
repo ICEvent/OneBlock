@@ -33,3 +33,21 @@ test('foreign storage or canister cannot replay a journal',async()=>{
   await assert.rejects(uploadMemoryWithJournal({bridge,scope,path:'/unused',persistReference:async()=>{}}),/storage scope mismatch/);
  }
 });
+
+test('concurrent recovery of the same journal is rejected',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'memory-sdk-lock-'));
+ try{
+  const path=join(dir,'intent'),scope={owner:'owner',storageId:'s',canisterId:'c',network:'local'};
+  const prepared={bytes:Buffer.from('encrypted fixture'),requestId:'request'};
+  let release,entered;
+  const gate=new Promise(r=>{release=r;}),started=new Promise(r=>{entered=r;});
+  const ref={objectId:'o',storageBindingId:'b'};
+  const bridge={ownerId:'owner',storageScope:scope,async uploadPrepared(){entered();await gate;return ref;}};
+  const options={bridge,scope,path,persistReference:async()=>{}};
+  const first=uploadMemoryWithJournal({...options,prepared});
+  await started;
+  try{await assert.rejects(uploadMemoryWithJournal(options),/already running/);}
+  finally{release();await first;}
+  assert.deepEqual(await uploadMemoryWithJournal({...options,prepared}),ref);
+ }finally{await rm(dir,{recursive:true,force:true});}
+});
