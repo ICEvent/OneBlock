@@ -5,7 +5,7 @@ SOURCE="$(cd "${ICESTORAGE_ROOT:-$ROOT/../icestorage}" && pwd)"
 WORK="$(mktemp -d)"
 cleanup(){ (cd "$WORK" && dfx stop >/dev/null 2>&1) || true; rm -rf "$WORK"; }
 trap cleanup EXIT
-test "$(git -C "$SOURCE" rev-parse HEAD)" = b726cb7d9bf17ac2917da45c035ecb4783755b07
+test "$(git -C "$SOURCE" rev-parse HEAD)" = bf68d57ef57e777dfad6d51c7500333b57f2609b
 cp -r "$SOURCE/src" "$WORK/src"
 mkdir -p "$WORK/sdk/typescript"
 cp "$SOURCE/sdk/typescript/"*.ts "$SOURCE/sdk/typescript/package.json" "$SOURCE/sdk/typescript/tsconfig.json" "$WORK/sdk/typescript/"
