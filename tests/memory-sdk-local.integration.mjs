@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import {randomBytes,randomUUID} from 'node:crypto';
-import {resolve} from 'node:path';
+import {resolve,join} from 'node:path';
+import {mkdtemp,rm,writeFile,readFile,access} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {uploadMemoryWithJournal} from '../sdk/memory/sdk-upload-recovery.mjs';
 import {pathToFileURL} from 'node:url';
 import {Actor,HttpAgent} from '@dfinity/agent';
 import {Ed25519KeyIdentity} from '@dfinity/identity';
@@ -30,7 +33,21 @@ else {
  repo.stage(atom);repo.review(atom.id,1,true);
  const prepared=bridge.prepare(repo,collections,key);
  assert.ok(prepared.bytes.length>512000);
- const ref=await bridge.uploadPrepared(prepared);
+ const dir=await mkdtemp(join(tmpdir(),'oneblock-sdk-e2e-'));
+ let ref;
+ try {
+  const path=join(dir,'intent'),referencePath=join(dir,'reference');
+  const scope={owner,storageId:storage.storageId,canisterId:endpoint,network:'local'};
+  await assert.rejects(uploadMemoryWithJournal({bridge,scope,path,prepared,persistReference:async()=>{throw Error('simulated reference failure');}}),/simulated reference failure/);
+  const before=(await actor.getStorageInstanceUsage(storage.storageId)).ok;
+  assert.equal(before.usedBytes,BigInt(prepared.bytes.length));
+  const recoveredBridge=await connectMemoryObjects(sdk,binding,storage,connector);
+  ref=await uploadMemoryWithJournal({bridge:recoveredBridge,scope,path,persistReference:async value=>{await writeFile(referencePath,JSON.stringify(value),{flag:'wx',mode:0o600,flush:true});}});
+  assert.deepEqual(JSON.parse(await readFile(referencePath,'utf8')),ref);
+  assert.equal((await actor.getStorageInstanceUsage(storage.storageId)).ok.usedBytes,before.usedBytes);
+  await assert.rejects(access(path),{code:'ENOENT'});
+  console.log('PASS: journal recovery after reference failure without duplicate quota');
+ } finally {await rm(dir,{recursive:true,force:true});}
  assert.deepEqual(await bridge.uploadPrepared(prepared),ref);
  const restored=await bridge.download(ref,owner,key);
  assert.deepEqual(restored.repo.snapshot(),repo.snapshot());
