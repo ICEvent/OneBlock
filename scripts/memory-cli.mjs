@@ -9,9 +9,13 @@ import {exportPortable} from '../sdk/memory/portable.mjs';
 import {pathToFileURL} from 'node:url';
 import {isAbsolute} from 'node:path';
 const [cmd,...args]=process.argv.slice(2);
-const help='Commands: init, import FILE SOURCE [NAMESPACE] [text|json|markdown], list, review ID REV accept|reject, search NAMESPACE QUERY, history ID, forget ID REV, collection-create NAME, collection-add COLLECTION ID, collections, backup FILE, restore FILE, export NAMESPACE FILE, storage status|push|pull|recover|context';
+const help='Commands: init, import FILE SOURCE [NAMESPACE] [text|json|markdown], list, review ID REV accept|reject, search NAMESPACE QUERY, history ID, forget ID REV, collection-create NAME, collection-add COLLECTION ID, collections, backup FILE, restore FILE, export NAMESPACE FILE, storage setup|status|push|pull|recover|context';
 async function main(){
  if(!cmd||cmd==='help'){console.log(help);return;}
+ if(cmd==='storage'&&args[0]==='setup'){
+  const {runStorageSetup}=await import('./memory-storage-setup.mjs');
+  console.log(JSON.stringify(await runStorageSetup(process.env.ONEBLOCK_STORAGE_RUNTIME),null,2));return;
+ }
  const path=process.env.ONEBLOCK_MEMORY_FILE,owner=process.env.ONEBLOCK_MEMORY_OWNER,keyPath=process.env.ONEBLOCK_MEMORY_KEY_FILE;
  const out=v=>console.log(JSON.stringify(v,null,2));
  if(cmd==='storage'&&args[0]==='status'){
