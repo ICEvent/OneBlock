@@ -13,7 +13,7 @@ test('incomplete trusted ports fail initialization',()=>{
 });
 test('configured runtime rejects unauthenticated request before repository access',async()=>{
  const actor={async getAgentKey(){return [];},async consumeGatewayNonce(){assert.fail('must not consume');},async checkGatewayDelivery(){assert.fail('must not authorize');}};
- const handle=createGatewayRuntime({actor,principal:s=>({toText:()=>s}),audience:'gateway',loadRepository:async()=>assert.fail('must not load'),audit:async()=>assert.fail('must not audit')});
+ const handle=createGatewayRuntime({actor,principal:s=>({toText:()=>s}),audience:'gateway',provideContext:async()=>assert.fail('must not load'),audit:async()=>assert.fail('must not audit')});
  assert.equal((await (await handle(req('/api/health'))).json()).configured,true);
  const response=await handle(req('/api/memory/context',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({request:{owner:'owner',namespace:'personal',maxRecords:1},credential:{}})}));
  assert.equal(response.status,403);
