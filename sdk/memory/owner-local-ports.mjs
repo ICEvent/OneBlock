@@ -17,6 +17,7 @@ export function createOwnerLocalPorts({owner,bindingId,referencePath,keyPath}){
  }
  function check(requested){if(requested!==owner)throw Error('Owner mismatch');}
  return Object.freeze({
+  ownsResolvedKey:true,
   async resolveReference(requested){
    check(requested);
    const ref=JSON.parse((await read(referencePath,4096)).toString('utf8'));
