@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import {mkdtemp,writeFile,rename,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {execFileSync} from 'node:child_process';
+import {randomUUID} from 'node:crypto';
+import {Ed25519KeyIdentity} from '@dfinity/identity';
+import {Actor,HttpAgent} from '@dfinity/agent';
+const root=process.env.ICESTORAGE_ROOT,endpoint=process.env.SDK_LOCAL_CANISTER_ID;
+if(!root||!endpoint)throw Error('Disposable local test environment required');
+const identity=Ed25519KeyIdentity.generate(new Uint8Array(32).fill(45));
+const {idlFactory}=await import(pathToFileURL(resolve(root,'src/declarations/backend/backend.did.js')).href);
+const agent=new HttpAgent({host:'http://127.0.0.1:8511',identity});
+await agent.fetchRootKey();
+const actor=Actor.createActor(idlFactory,{agent,canisterId:endpoint});
+const created=await actor.createStorageInstance('CLI '+randomUUID(),['ice.memory']);
+assert.ok('ok' in created);
+const dir=await mkdtemp(join(tmpdir(),'oneblock-cli-'));
+try{
+ const directory=join(dir,'memory'),identityPath=join(dir,'identity.json'),configPath=join(dir,'config.json');
+ await writeFile(identityPath,JSON.stringify(identity.toJSON()),{mode:0o600});
+ await writeFile(configPath,JSON.stringify({directory,identityPath,network:'local',host:'http://127.0.0.1:8511',endpoint,storageId:created.ok.key.storageId}),{mode:0o600});
+ const env={...process.env,ONEBLOCK_OWNER_CONFIG:configPath};
+ for(const k of ['ONEBLOCK_MEMORY_OWNER','ONEBLOCK_MEMORY_FILE','ONEBLOCK_MEMORY_KEY_FILE','ONEBLOCK_STORAGE_RUNTIME'])delete env[k];
+ const cli=(...args)=>execFileSync(process.execPath,['scripts/memory-cli.mjs',...args],{env,encoding:'utf8'});
+ const setup=JSON.parse(cli('storage','setup'));
+ assert.equal(JSON.parse(cli('storage','status')).storageBindingId,setup.status.storageBindingId);
+ cli('init');
+ const ref=JSON.parse(cli('storage','push'));
+ assert.equal(JSON.parse(cli('storage','context','personal')).records.length,0);
+ assert.throws(()=>cli('storage','pull'));
+ await rename(join(directory,'memory.json'),join(directory,'original.json'));
+ cli('storage','pull');
+ assert.deepEqual(JSON.parse(cli('list')),[]);
+ assert.ok('ok' in await actor.deleteObject(ref.objectId));
+ console.log('PASS: real CLI setup, status, init, push, context, protected pull and restore');
+}finally{await rm(dir,{recursive:true,force:true});}
