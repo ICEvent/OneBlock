@@ -9,3 +9,18 @@ test('owner runtime filters restored backup and rejects foreign owner',async()=>
  assert.ok(used.every(x=>x===0));assert.ok(key.every(x=>x===7));
  await assert.rejects(provide({owner:'other',namespace:'personal',maxRecords:1}),/Owner mismatch/);
 });
+
+for(const fail of [false,true]){
+ test('owned context key is cleared on '+(fail?'failure':'success'),async()=>{
+  const key=Buffer.alloc(32,7);let used;
+  const bridge={storageScope:{owner:'owner'},bindingId:'binding',async download(ref,owner,k){
+   used=k;assert.deepEqual(k,key);
+   if(fail)throw Error('offline');
+   return {repo:{snapshot:()=>({ownerId:owner}),list:()=>[]}};
+  }};
+  const provide=createOwnerContextRuntime({bridge,resolveReference:async()=>({storageBindingId:'binding'}),resolveKey:async()=>key,ownsResolvedKey:true});
+  const result=provide({owner:'owner',namespace:'personal',maxRecords:1});
+  if(fail)await assert.rejects(result,/offline/);else await result;
+  assert.ok(used.every(x=>x===0));assert.ok(key.every(x=>x===0));
+ });
+}
