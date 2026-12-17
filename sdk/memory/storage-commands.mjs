@@ -2,17 +2,20 @@ import {uploadMemoryWithJournal} from './sdk-upload-recovery.mjs';
 import {createReferenceWriter} from './reference-store.mjs';
 import {createOwnerContextRuntime} from './owner-context-runtime.mjs';
 // Trusted local composition; no implicit network or identity selection.
-export function createStorageCommands({bridge,network,journalPath,referencePath,resolveReference,resolveKey}){
+export function createStorageCommands({bridge,network,journalPath,referencePath,resolveReference,resolveKey,ownsResolvedKey=false}){
  if(!bridge?.storageScope||typeof network!=='string'||!network||typeof journalPath!=='string'||journalPath===referencePath)throw Error('Explicit storage command configuration required');
  const scope=Object.freeze({...bridge.storageScope,network});
  const persistReference=createReferenceWriter({path:referencePath,bindingId:bridge.bindingId});
- const context=createOwnerContextRuntime({bridge,resolveReference,resolveKey});
+ const context=createOwnerContextRuntime({bridge,resolveReference,resolveKey,ownsResolvedKey});
  const upload=prepared=>uploadMemoryWithJournal({bridge,scope,path:journalPath,prepared,persistReference});
  async function withKey(fn){
   const key=await resolveKey(scope.owner);
-  if(!(key instanceof Uint8Array)||key.length!==32)throw Error('Memory key unavailable');
-  const copy=Buffer.from(key);
-  try{return await fn(copy);}finally{copy.fill(0);}
+  let copy;
+  try{
+   if(!(key instanceof Uint8Array)||key.length!==32)throw Error('Memory key unavailable');
+   copy=Buffer.from(key);
+   return await fn(copy);
+  }finally{copy?.fill(0);if(ownsResolvedKey&&key instanceof Uint8Array)key.fill(0);}
  }
  return Object.freeze({
   status:()=>({...scope,storageBindingId:bridge.bindingId}),
