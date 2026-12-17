@@ -6,8 +6,10 @@ import {createMemoryBackup,restoreMemoryBackup} from '../sdk/memory/backup.mjs';
 import {stageMemoryImport} from '../sdk/memory/import.mjs';
 import {buildContext} from '../sdk/memory/context.mjs';
 import {exportPortable} from '../sdk/memory/portable.mjs';
+import {pathToFileURL} from 'node:url';
+import {isAbsolute} from 'node:path';
 const [cmd,...args]=process.argv.slice(2);
-const help='Commands: init, import FILE SOURCE [NAMESPACE] [text|json|markdown], list, review ID REV accept|reject, search NAMESPACE QUERY, history ID, forget ID REV, collection-create NAME, collection-add COLLECTION ID, collections, backup FILE, restore FILE, export NAMESPACE FILE';
+const help='Commands: init, import FILE SOURCE [NAMESPACE] [text|json|markdown], list, review ID REV accept|reject, search NAMESPACE QUERY, history ID, forget ID REV, collection-create NAME, collection-add COLLECTION ID, collections, backup FILE, restore FILE, export NAMESPACE FILE, storage status|push|pull|recover|context';
 async function main(){
  if(!cmd||cmd==='help'){console.log(help);return;}
  const path=process.env.ONEBLOCK_MEMORY_FILE,owner=process.env.ONEBLOCK_MEMORY_OWNER,keyPath=process.env.ONEBLOCK_MEMORY_KEY_FILE;
@@ -18,6 +20,21 @@ async function main(){
  const load=async p=>restoreMemoryBackup(JSON.parse(await readFile(p,'utf8')),owner,key);
  const exclusive=async(p,data)=>writeFile(p,data,{flag:'wx',mode:0o600});
  const save=async(r,c)=>{const tmp=path+'.'+randomUUID()+'.tmp';let h;try{h=await open(tmp,'wx',0o600);await h.writeFile(encode(r,c));await h.sync();await h.close();h=undefined;await rename(tmp,path);}finally{if(h)await h.close();await unlink(tmp).catch(e=>{if(e.code!=='ENOENT')throw e;});}};
+ if(cmd==='storage'){
+  const runtimePath=process.env.ONEBLOCK_STORAGE_RUNTIME;
+  if(!runtimePath||!isAbsolute(runtimePath))throw Error('Set ONEBLOCK_STORAGE_RUNTIME to a trusted absolute local module path');
+  const runtime=await import(pathToFileURL(runtimePath).href);
+  const commands=await runtime.createCommands({owner});
+  if(commands.status().owner!==owner)throw Error('Storage runtime owner mismatch');
+  switch(args[0]){
+   case 'status':out(commands.status());return;
+   case 'push':{const {repo,collections}=await load(path);out(await commands.push(repo,collections));return;}
+   case 'recover':out(await commands.recover());return;
+   case 'pull':{const {repo,collections}=await commands.pull();await exclusive(path,encode(repo,collections));return;}
+   case 'context':out(await commands.context({namespace:args[1],query:args.slice(2).join(' ')}));return;
+   default:throw Error(help);
+  }
+ }
  if(cmd==='init'){const r=new MemoryRepository(owner);await exclusive(path,encode(r,new MemoryCollections(r)));return;}
  if(cmd==='restore'){const {repo,collections}=await load(args[0]);await exclusive(path,encode(repo,collections));return;}
  const {repo:r,collections:c}=await load(path);
