@@ -25,8 +25,10 @@ async function main(){
   const binding=await loadOwnerBinding(join(config.directory,'binding.json'));
   if(owner&&owner!==binding.storageOwner)throw Error('Configured owner mismatch');
   owner=binding.storageOwner;
-  path=path??join(config.directory,'memory.json');
-  keyPath=keyPath??join(config.directory,'key.bin');
+  const configuredPath=join(config.directory,'memory.json'),configuredKey=join(config.directory,'key.bin');
+  if((path&&path!==configuredPath)||(keyPath&&keyPath!==configuredKey))throw Error('Configured memory or key path mismatch');
+  path=configuredPath;
+  keyPath=configuredKey;
  }
  const out=v=>console.log(JSON.stringify(v,null,2));
  if(cmd==='storage'&&args[0]==='status'){
