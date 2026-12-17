@@ -5,7 +5,7 @@ const prefix=Buffer.from('302a300506032b6570032100','hex');
 const operation=q=>q?'search':'read';
 // actor must use the explicitly selected gateway identity and trusted registry endpoint.
 // principal parses canonical principal text using the ICP SDK.
-export function createIcpMemoryGateway({actor,principal,audience,loadRepository,audit}){
+export function createIcpMemoryGateway({actor,principal,audience,loadRepository,provideContext,audit}){
  const parse=s=>{const p=principal(s);if(p.toText()!==s)throw Error('Invalid principal');return p;};
  return async function handle(request,credential){
  let authenticatedKey;
@@ -22,7 +22,7 @@ export function createIcpMemoryGateway({actor,principal,audience,loadRepository,
    return actor.consumeGatewayNonce(parse(s.owner),parse(s.agent),s.namespace,{[operation(s.query)]:null},BigInt(s.maxRecords),raw,Buffer.from(hash,'hex'),BigInt(expiresAt)*1000000n);
   }
  });
- const gateway=createMemoryGateway({authenticate,loadRepository,audit,
+ const gateway=createMemoryGateway({authenticate,loadRepository,provideContext,audit,
   async authorize(s){
    if(!authenticatedKey)return false;
    return actor.checkGatewayDelivery(parse(s.owner),parse(s.agent),s.namespace,{[s.operation]:null},BigInt(s.requestedRecords),authenticatedKey);
