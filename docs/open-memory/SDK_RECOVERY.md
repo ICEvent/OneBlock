@@ -3,7 +3,7 @@ Use connectMemoryObjects with a reviewed ICEStorage SDK build. Use uploadMemoryW
 
 Persist the original encrypted bytes and request ID before upload. On failure, resume without supplying prepared bytes. The reference writer must durably and idempotently persist the returned reference before resolving. Never clear a journal merely because a remote upload returned success.
 
-The current lock serializes identical resolved journal paths in one process only. Deploy with a single writer per journal and a private directory. Do not use shared filesystem aliases or multiple workers for the same journal. Cross-process locking, power-loss durability of directory entries, and actual process-crash integration testing remain open. Do not claim production-grade crash recovery yet.
+The journal is published via a synced temporary file and an exclusive hard link, followed by directory fsync. Cooperating local processes acquire an exclusive .lock file beside the journal; parent directory aliases are resolved. Use a trusted private POSIX directory and a single journal per reference. After an abnormal exit, verify all writers have stopped before manually removing the stale .lock file. Preserve the intent and reference; retry recovery with the original request ID. Abandoned .tmp-* files may be removed only after all writers stop. Distributed filesystems and actual power-loss/process-crash testing are not supported or verified. Do not claim production-grade crash recovery yet.
 
 Local verification:
 ```sh
