@@ -6,21 +6,32 @@ import {createMemoryBackup,restoreMemoryBackup} from '../sdk/memory/backup.mjs';
 import {stageMemoryImport} from '../sdk/memory/import.mjs';
 import {buildContext} from '../sdk/memory/context.mjs';
 import {exportPortable} from '../sdk/memory/portable.mjs';
-import {pathToFileURL} from 'node:url';
-import {isAbsolute} from 'node:path';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import {isAbsolute,join} from 'node:path';
+import {loadOwnerBinding} from '../sdk/memory/owner-binding-config.mjs';
+const runtimeDefault=fileURLToPath(new URL('./memory-owner-runtime.mjs',import.meta.url));
 const [cmd,...args]=process.argv.slice(2);
 const help='Commands: init, import FILE SOURCE [NAMESPACE] [text|json|markdown], list, review ID REV accept|reject, search NAMESPACE QUERY, history ID, forget ID REV, collection-create NAME, collection-add COLLECTION ID, collections, backup FILE, restore FILE, export NAMESPACE FILE, storage setup|status|push|pull|recover|context';
 async function main(){
  if(!cmd||cmd==='help'){console.log(help);return;}
  if(cmd==='storage'&&args[0]==='setup'){
   const {runStorageSetup}=await import('./memory-storage-setup.mjs');
-  console.log(JSON.stringify(await runStorageSetup(process.env.ONEBLOCK_STORAGE_RUNTIME),null,2));return;
+  console.log(JSON.stringify(await runStorageSetup((process.env.ONEBLOCK_STORAGE_RUNTIME??(process.env.ONEBLOCK_OWNER_CONFIG?runtimeDefault:undefined))),null,2));return;
  }
- const path=process.env.ONEBLOCK_MEMORY_FILE,owner=process.env.ONEBLOCK_MEMORY_OWNER,keyPath=process.env.ONEBLOCK_MEMORY_KEY_FILE;
+ let path=process.env.ONEBLOCK_MEMORY_FILE,owner=process.env.ONEBLOCK_MEMORY_OWNER,keyPath=process.env.ONEBLOCK_MEMORY_KEY_FILE;
+ if(process.env.ONEBLOCK_OWNER_CONFIG){
+  const config=JSON.parse(await readFile(process.env.ONEBLOCK_OWNER_CONFIG,'utf8'));
+  if(!isAbsolute(config.directory))throw Error('Absolute owner directory required');
+  const binding=await loadOwnerBinding(join(config.directory,'binding.json'));
+  if(owner&&owner!==binding.storageOwner)throw Error('Configured owner mismatch');
+  owner=binding.storageOwner;
+  path=path??join(config.directory,'memory.json');
+  keyPath=keyPath??join(config.directory,'key.bin');
+ }
  const out=v=>console.log(JSON.stringify(v,null,2));
  if(cmd==='storage'&&args[0]==='status'){
   if(!owner)throw Error('Set ONEBLOCK_MEMORY_OWNER');
-  const runtimePath=process.env.ONEBLOCK_STORAGE_RUNTIME;
+  const runtimePath=(process.env.ONEBLOCK_STORAGE_RUNTIME??(process.env.ONEBLOCK_OWNER_CONFIG?runtimeDefault:undefined));
   if(!runtimePath||!isAbsolute(runtimePath))throw Error('Set ONEBLOCK_STORAGE_RUNTIME to a trusted absolute local module path');
   const runtime=await import(pathToFileURL(runtimePath).href);
   const commands=await runtime.createCommands({owner});
@@ -35,7 +46,7 @@ async function main(){
  const exclusive=async(p,data)=>writeFile(p,data,{flag:'wx',mode:0o600});
  const save=async(r,c)=>{const tmp=path+'.'+randomUUID()+'.tmp';let h;try{h=await open(tmp,'wx',0o600);await h.writeFile(encode(r,c));await h.sync();await h.close();h=undefined;await rename(tmp,path);}finally{if(h)await h.close();await unlink(tmp).catch(e=>{if(e.code!=='ENOENT')throw e;});}};
  if(cmd==='storage'){
-  const runtimePath=process.env.ONEBLOCK_STORAGE_RUNTIME;
+  const runtimePath=(process.env.ONEBLOCK_STORAGE_RUNTIME??(process.env.ONEBLOCK_OWNER_CONFIG?runtimeDefault:undefined));
   if(!runtimePath||!isAbsolute(runtimePath))throw Error('Set ONEBLOCK_STORAGE_RUNTIME to a trusted absolute local module path');
   const runtime=await import(pathToFileURL(runtimePath).href);
   const commands=await runtime.createCommands({owner});
