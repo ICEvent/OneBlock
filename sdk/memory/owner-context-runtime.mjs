@@ -13,7 +13,7 @@ export function createOwnerContextRuntime({bridge,resolveReference,resolveKey}){
   const localKey=Buffer.from(key);
   try{
    const restored=await bridge.download(ref,owner,localKey);
-   return restored.repository;
+   return restored.repo;
   }finally{localKey.fill(0);}
  }});
 }
