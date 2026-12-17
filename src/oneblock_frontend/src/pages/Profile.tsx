@@ -46,6 +46,7 @@ const ProfilePage = () => {
   const oneblock = useOneblock();
   const { state: { agent, isAuthed, principal } } = useGlobalContext();
   const { id } = useParams<{ id: string }>();
+  const [tab, setTab] = useState("Overview");
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [scores, setScores] = useState<any | null>(null);
@@ -58,6 +59,7 @@ const ProfilePage = () => {
 
     const load = async () => {
       setLoading(true);
+      setTab("Overview");
       setProfile(null);
       setScores(null);
       setLatestUpdate(null);
@@ -162,16 +164,26 @@ const ProfilePage = () => {
               <div className="profile-main-stack">
                 <section className="profile-context-banner ecosystem-hero">
                   <div>
-                    <span className="section-eyebrow">Sovereign identity</span>
-                    <h2>Evidence before score</h2>
+                    <span className="section-eyebrow">Character dossier</span>
+                    <h2>{profile.name}</h2>
                     <p>
-                      This profile separates verified interaction history from probabilistic identity signals, so reputation stays portable and contextual.
+                      Your identity, experiences and evidence-backed reputation.
                     </p>
                   </div>
-                  <div className="profile-context-badge">OneBlock public record</div>
+                  <div className="profile-context-badge">Character profile</div>
                 </section>
 
-                {latestUpdate ? (
+                <nav className="character-nav" aria-label="Character sections">
+                  {["Overview", "Journal", "Evidence", "Reputation"].map(item => (
+                    <button key={item} type="button" aria-pressed={tab === item} onClick={() => setTab(item)}>{item}</button>
+                  ))}
+                </nav>
+                {tab === "Overview" && <section className="character-stats ecosystem-panel">
+                  <div><span>Profile claims</span><strong>{claims.length}</strong></div>
+                  <div><span>Peer reviews</span><strong>{reviews.length}</strong></div>
+                  <div><span>Public journal</span><strong>{latestUpdate ? "Active" : "No update"}</strong></div>
+                </section>}
+                {(tab === "Overview" || tab === "Journal") && (latestUpdate ? (
                   <section className="profile-latest-update ecosystem-panel">
                     <div className="profile-latest-update-header">
                       <div>
@@ -200,11 +212,11 @@ const ProfilePage = () => {
                     </div>
                     <NavLink to="/console">Share an update →</NavLink>
                   </section>
-                ) : null}
+                ) : <section className="ecosystem-panel profile-model-card">No public updates yet.</section>)}
 
-                <ProfileProvenance claims={claims} reviews={reviews} />
+                {(tab === "Overview" || tab === "Evidence") && <ProfileProvenance claims={claims} reviews={reviews} />}
 
-                {profile.owner && (
+                {(tab === "Overview" || tab === "Reputation") && profile.owner && (
                   <TrustReputation
                     subject={profile.owner}
                     agent={agent}
@@ -212,7 +224,7 @@ const ProfilePage = () => {
                   />
                 )}
 
-                <section className="profile-model-card ecosystem-panel">
+                {(tab === "Overview" || tab === "Reputation") && <section className="profile-model-card ecosystem-panel">
                   <div className="profile-section-heading">
                     <span className="section-eyebrow">Derived identity model</span>
                     <h3>Identity confidence</h3>
@@ -221,7 +233,7 @@ const ProfilePage = () => {
                     </p>
                   </div>
                   <ScoresOIP scores={scores} />
-                </section>
+                </section>}
               </div>
             }
           />
