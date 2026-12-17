@@ -1,3 +1,3 @@
-import {createGatewayHttp} from '../../../sdk/memory/gateway-http.mjs';
-// Preview deliberately exposes no memory until trusted runtime ports are configured.
-export const handle=createGatewayHttp();
+import {createGatewayRuntime} from '../../../sdk/memory/gateway-runtime.mjs';
+// Preview remains fail-closed until trusted deployment ports are supplied.
+export const handle=createGatewayRuntime();
