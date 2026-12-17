@@ -26,5 +26,5 @@ export async function createCommands({owner}){
  if(options.identity.getPrincipal().toText()!==owner)throw Error('Configured identity mismatch');
  const binding=await loadOwnerBinding(join(options.directory,'binding.json'));
  if(binding.storageOwner!==owner)throw Error('Configured binding owner mismatch');
- return (await setupOwnerRuntime(options)).commands;
+ return (await setupOwnerRuntime({...options,allowCreate:false})).commands;
 }
