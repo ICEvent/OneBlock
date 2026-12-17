@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,rm,access} from 'node:fs/promises';
+import {mkdtemp,rm,access,writeFile,unlink} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {uploadMemoryWithJournal} from '../sdk/memory/sdk-upload-recovery.mjs';
@@ -49,5 +49,17 @@ test('concurrent recovery of the same journal is rejected',async()=>{
   try{await assert.rejects(uploadMemoryWithJournal(options),/already running/);}
   finally{release();await first;}
   assert.deepEqual(await uploadMemoryWithJournal({...options,prepared}),ref);
+ }finally{await rm(dir,{recursive:true,force:true});}
+});
+
+test('existing external lock blocks upload and is preserved',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'memory-external-lock-'));
+ try{
+  const path=join(dir,'intent'),scope={owner:'owner',storageId:'s',canisterId:'c',network:'local'};
+  await writeFile(path+'.lock','external writer',{mode:0o600});
+  const bridge={ownerId:'owner',storageScope:scope,async uploadPrepared(){assert.fail('must not upload');}};
+  await assert.rejects(uploadMemoryWithJournal({bridge,scope,path,prepared:{bytes:Buffer.from('x'),requestId:'x'},persistReference:async()=>{}}),/stale lock/);
+  await access(path+'.lock');
+  await assert.rejects(access(path),{code:'ENOENT'});
  }finally{await rm(dir,{recursive:true,force:true});}
 });
