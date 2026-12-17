@@ -34,3 +34,5 @@ npm run build
 ln -s "$WORK/sdk/typescript/node_modules" "$WORK/node_modules"
 cd "$ROOT"
 node tests/memory-sdk-local.integration.mjs
+
+node tests/memory-cli-local.integration.mjs
