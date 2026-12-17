@@ -1,0 +1,7 @@
+# Memory Source Protocol 0.1 (draft)
+Source adapters expose describe, authorize, revoke, snapshot, changes and get; subscribe and notify are optional. Pull-first, push-assisted. Notifications are hints, not authorization or evidence.
+A source grant binds an authenticated source account to a memory owner, allowed resource types, expiry and revocation. Inbound grants never imply outbound grants.
+Changes return events, opaque nextCursor and hasMore. Cursor is scoped to account and grant. Persist events durably before advancing cursor. Deduplicate by source/account/event ID; compare resource revisions using source-defined ordering, never arrival time. Handle deletions and permission changes. On expired cursor, reconcile an authorized snapshot. Retry with bounded exponential backoff and jitter.
+Events carry source ID, event ID, resource ID/type/version, occurrence time, operation (upsert/delete), and optional protected reference. Verify source and resource ownership before processing. Minimize metadata; never trust arbitrary locators as fetch URLs.
+AllTracks: activity completion; ICEvent: task/milestone changes; Defunds: investment decisions; Escrow: contract lifecycle. These are proposed mappings, not verified existing APIs.
+Keep raw business records in authoritative applications. Convert meaningful events into proposals; query live balances and statuses on demand. Separate ingestion from AI consolidation. Adaptive polling is opt-in, bounded by user budget, and paused on revoked grants.
