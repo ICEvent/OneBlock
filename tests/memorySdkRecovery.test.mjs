@@ -13,7 +13,7 @@ for(const failure of ['upload','reference']){
    const prepared={bytes:Buffer.from('encrypted fixture'),requestId:'request'};
    const ref={objectId:'o',storageBindingId:'b'},calls=[];
    let fail=true;
-   const bridge={ownerId:'owner',async uploadPrepared(p){calls.push(p);if(fail&&failure==='upload')throw Error('interrupted');return ref;}};
+   const bridge={ownerId:'owner',storageScope:{owner:'owner',storageId:'s',canisterId:'c'},async uploadPrepared(p){calls.push(p);if(fail&&failure==='upload')throw Error('interrupted');return ref;}};
    const persistReference=async r=>{assert.deepEqual(r,ref);if(fail&&failure==='reference')throw Error('interrupted');};
    const options={bridge,scope,path,persistReference};
    await assert.rejects(uploadMemoryWithJournal({...options,prepared}),/interrupted/);
@@ -25,3 +25,11 @@ for(const failure of ['upload','reference']){
   }finally{await rm(dir,{recursive:true,force:true});}
  });
 }
+
+test('foreign storage or canister cannot replay a journal',async()=>{
+ const scope={owner:'owner',storageId:'s',canisterId:'c',network:'local'};
+ for(const storageScope of [{...scope,storageId:'other'},{...scope,canisterId:'other'}]){
+  const bridge={ownerId:'owner',storageScope,async uploadPrepared(){assert.fail('must not upload');}};
+  await assert.rejects(uploadMemoryWithJournal({bridge,scope,path:'/unused',persistReference:async()=>{}}),/storage scope mismatch/);
+ }
+});
