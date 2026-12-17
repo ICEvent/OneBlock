@@ -23,3 +23,16 @@ test('storage commands preserve intent on failure and restore scoped context',as
   await assert.rejects(commands.push({snapshot:()=>({ownerId:'foreign'})},{}),/Owner mismatch/);
  }finally{await rm(dir,{recursive:true,force:true});}
 });
+
+test('storage commands clear owned keys even on failure',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'storage-key-cleanup-'));
+ try{
+  let key,copy;
+  const bridge={ownerId:'owner',bindingId:'binding',storageScope:{owner:'owner',storageId:'s',canisterId:'c'},async download(ref,owner,k){copy=k;throw Error('offline');}};
+  const commands=createStorageCommands({bridge,network:'local',journalPath:join(dir,'intent'),referencePath:join(dir,'ref'),resolveReference:async()=>({storageBindingId:'binding'}),resolveKey:async()=>key=Buffer.alloc(32,7),ownsResolvedKey:true});
+  await assert.rejects(commands.pull(),/offline/);
+  assert.ok(copy.every(x=>x===0));assert.ok(key.every(x=>x===0));
+  await assert.rejects(commands.push({snapshot:()=>({ownerId:'foreign'})},{}),/Owner mismatch/);
+  assert.ok(key.every(x=>x===0));
+ }finally{await rm(dir,{recursive:true,force:true});}
+});
