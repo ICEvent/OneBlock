@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,readFile,writeFile,stat,rm} from 'node:fs/promises';
+import {mkdtemp,readFile,writeFile,stat,rm,chmod,symlink,unlink,readdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {randomBytes} from 'node:crypto';
@@ -32,4 +32,23 @@ test('journal rejects damaged payload and invalid intent',async t=>{
  await assert.rejects(()=>loadUploadIntent(path,endpoint),/digest mismatch/);
  await writeFile(path,'{');
  await assert.rejects(()=>loadUploadIntent(path,endpoint),SyntaxError);
+});
+
+test('journal rejects unsafe permissions and symbolic links',async t=>{
+ const path=await fixture(t);
+ await saveUploadIntent(path,endpoint,{bytes:Buffer.from('encrypted'),requestId:'x'});
+ await chmod(path,0o644);
+ await assert.rejects(loadUploadIntent(path,endpoint),/Unsafe upload journal/);
+ await chmod(path,0o600);
+ await symlink(path,path+'.alias');
+ await assert.rejects(loadUploadIntent(path+'.alias',endpoint),{code:'ELOOP'});
+});
+test('concurrent publication preserves exactly one complete intent',async t=>{
+ const path=await fixture(t);
+ const inputs=['a','b'].map(requestId=>({bytes:Buffer.from(requestId),requestId}));
+ const results=await Promise.allSettled(inputs.map(p=>saveUploadIntent(path,endpoint,p)));
+ assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
+ assert.equal(results.find(r=>r.status==='rejected').reason.code,'EEXIST');
+ assert.deepEqual(await loadUploadIntent(path,endpoint),inputs[results.findIndex(r=>r.status==='fulfilled')]);
+ assert.deepEqual(await readdir(join(path,'..')),['intent.json']);
 });
