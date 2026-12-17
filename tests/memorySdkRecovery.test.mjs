@@ -1,0 +1,27 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm,access} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {uploadMemoryWithJournal} from '../sdk/memory/sdk-upload-recovery.mjs';
+import {loadUploadIntent} from '../sdk/memory/upload-journal.mjs';
+for(const failure of ['upload','reference']){
+ test('SDK journal survives '+failure+' failure',async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'memory-sdk-recovery-'));
+  try{
+   const path=join(dir,'intent'),scope={owner:'owner',storageId:'s',canisterId:'c',network:'local'};
+   const prepared={bytes:Buffer.from('encrypted fixture'),requestId:'request'};
+   const ref={objectId:'o',storageBindingId:'b'},calls=[];
+   let fail=true;
+   const bridge={ownerId:'owner',async uploadPrepared(p){calls.push(p);if(fail&&failure==='upload')throw Error('interrupted');return ref;}};
+   const persistReference=async r=>{assert.deepEqual(r,ref);if(fail&&failure==='reference')throw Error('interrupted');};
+   const options={bridge,scope,path,persistReference};
+   await assert.rejects(uploadMemoryWithJournal({...options,prepared}),/interrupted/);
+   assert.deepEqual(await loadUploadIntent(path,scope),prepared);
+   fail=false;
+   assert.deepEqual(await uploadMemoryWithJournal(options),ref);
+   assert.deepEqual(calls,[prepared,prepared]);
+   await assert.rejects(access(path),{code:'ENOENT'});
+  }finally{await rm(dir,{recursive:true,force:true});}
+ });
+}
