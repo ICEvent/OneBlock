@@ -6,5 +6,7 @@ export async function connectMemoryObjects(sdk,binding,storage,connector){
  if(binding?.caller!==binding?.storageOwner||binding?.purpose!=='owner')throw Error('Explicit Memory owner binding required');
  const client=await sdk.connectMemoryOwner(binding,storage,connector);
  if(client.storageBindingId!==binding.storageBindingId)throw Error('Memory SDK binding mismatch');
- return new SDKMemoryObjects(client,binding.storageOwner);
+ const bridge=new SDKMemoryObjects(client,binding.storageOwner);
+ Object.defineProperty(bridge,'storageScope',{value:Object.freeze({owner:binding.storageOwner,storageId:binding.storageId,canisterId:binding.endpoint}),enumerable:true});
+ return bridge;
 }
