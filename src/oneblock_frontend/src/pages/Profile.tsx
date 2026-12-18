@@ -174,14 +174,14 @@ const ProfilePage = () => {
                 </section>
 
                 <nav className="character-nav" aria-label="Character sections">
-                  {["Overview", "Journal", "Evidence", "Reputation"].map(item => (
-                    <button key={item} type="button" aria-pressed={tab === item} onClick={() => setTab(item)}>{item}</button>
+                  {[["Overview","person"], ["Journal","auto_stories"], ["Evidence","workspace_premium"], ["Reputation","shield"]].map(([item, icon]) => (
+                    <button key={item} type="button" aria-pressed={tab === item} onClick={() => setTab(item)}><span className="material-icons" aria-hidden="true">{icon}</span>{item}</button>
                   ))}
                 </nav>
                 {tab === "Overview" && <section className="character-stats ecosystem-panel">
-                  <div><span>Profile claims</span><strong>{claims.length}</strong></div>
-                  <div><span>Peer reviews</span><strong>{reviews.length}</strong></div>
-                  <div><span>Public journal</span><strong>{latestUpdate ? "Active" : "No update"}</strong></div>
+                  <div><span className="material-icons" aria-hidden="true">workspace_premium</span><span>Profile claims</span><strong>{claims.length}</strong></div>
+                  <div><span className="material-icons" aria-hidden="true">groups</span><span>Peer reviews</span><strong>{reviews.length}</strong></div>
+                  <div><span className="material-icons" aria-hidden="true">auto_stories</span><span>Public journal</span><strong>{latestUpdate ? "Active" : "No update"}</strong></div>
                 </section>}
                 {(tab === "Overview" || tab === "Journal") && (latestUpdate ? (
                   <section className="profile-latest-update ecosystem-panel">
