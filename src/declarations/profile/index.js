@@ -21,7 +21,7 @@ export const createActor = (canisterId, options = {}) => {
     );
   }
 
-  // Do not override a trusted root key. Local replicas require caller bootstrap.
+  // Mainnet keeps its SDK-pinned IC root key. Local callers bootstrap explicitly.
 
   // Creates an actor with using the candid interface and the HttpAgent
   return Actor.createActor(idlFactory, {

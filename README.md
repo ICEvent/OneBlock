@@ -81,3 +81,4 @@ If you are hosting frontend code somewhere without using DFX, you may need to ma
 
 
 dfx canister --ic install profile --mode upgrade --wasm-memory-persistence keep
+dfx canister install memory_registry --network ic --mode upgrade --wasm-memory-persistence keep

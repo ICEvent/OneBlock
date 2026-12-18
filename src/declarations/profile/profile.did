@@ -591,7 +591,7 @@ service : {
   createTrait: (profileId: text, newTrait: NewTrait) -> (Result_1);
   deleteLink: (id: text, name: text) -> (Result);
   disputePeerReview: (reviewId: text, response: opt text) -> (Result);
-  evaluatePolicy: ("principal": text, policyId: text) -> (Result_3) query;
+  evaluatePolicy: (_principal: text, _policyId: text) -> (Result_3) query;
   getActivityRecord: (recordId: RecordId) -> (opt ActivityRecord) query;
   getActivityRecords: (profileId: ProfileId, appId: opt AppId, activityType:
    opt ActivityTypeKey) -> (vec ActivityRecord) query;
@@ -638,8 +638,6 @@ service : {
   recomputeScores: ("principal": text, policyId: opt text) -> (Result_2);
   registerActivityType: (newType: NewActivityType) -> (Result_1);
   registerApp: (newApp: NewIntegrationApp) -> (Result_1);
-  registerLegacyOwnershipEpoch: (legacyProfileId: text, currentProfileId:
-   text, fromTimestamp: int, toTimestamp: opt int) -> (Result);
   registerOipProvider: (input: NewOipProvider) -> (Result);
   removeFeaturedProfile: (id: text) -> (Result);
   reserveid: (id: text) -> (Result);
