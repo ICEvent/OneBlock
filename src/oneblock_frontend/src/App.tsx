@@ -1,5 +1,5 @@
 import React from "react"
-import { Principal } from "@dfinity/principal";
+
 import {
   BrowserRouter,
   Routes,
@@ -21,18 +21,6 @@ import OipConsole from "./pages/OipConsole";
 import Verify from "./pages/Verify";
 import Integrations from "./pages/Integrations";
 
-// Preserve legacy /:id block links while resolving canonical Principal URLs.
-const PrincipalOrBlockPage = () => {
-  const { id } = useParams<{ id: string }>();
-  if (!id) return <BlockPage />;
-  try {
-    if (Principal.fromText(id).toText() === id) return <ProfilePage />;
-  } catch {
-    // Not a Principal: retain the existing block route.
-  }
-  return <BlockPage />;
-};
-
 export default () => {
 
 
@@ -40,7 +28,8 @@ export default () => {
     <BrowserRouter>
       <Store>
         <Routes>
-          <Route path="/:id" element={<PrincipalOrBlockPage />} />
+          <Route path="/:id" element={<ProfilePage />} />
+          <Route path="/chain/:id" element={<BlockPage />} />
           <Route path="/profile/:id" element={<ProfilePage />} />
           <Route path="/" element={<Home />} />
           <Route path="/console" element={<Console />} />
