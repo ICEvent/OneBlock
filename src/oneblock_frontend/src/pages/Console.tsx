@@ -7,14 +7,16 @@ import { LinksPanel } from "../components/console/LinksPanel";
 import { BlocksPanel } from "../components/console/BlocksPanel";
 import { ProfileForm } from "../components/ProfileForm";
 import Navbar from "../components/Navbar";
+import MemoryPanel from "../components/MemoryPanel";
 import { useOneblock, useGlobalContext } from "../components/Store";
 
-type PanelKey = 'profile' | 'links' | 'blocks';
+type PanelKey = 'profile' | 'links' | 'blocks' | 'memory';
 
 const panels: Array<{ key: PanelKey; label: string; icon: string; note: string }> = [
   { key: 'profile', label: 'Profile', icon: 'person', note: 'Public identity' },
   { key: 'links', label: 'Sources', icon: 'link', note: 'Connected presence' },
   { key: 'blocks', label: 'Blocks', icon: 'view_timeline', note: 'Evidence & narrative' },
+  { key: 'memory', label: 'Memory', icon: 'psychology', note: 'Private memory storage' },
 ];
 
 const Console = () => {
@@ -22,7 +24,7 @@ const Console = () => {
   const [activePanel, setActivePanel] = useState<PanelKey>('profile');
   const navigate = useNavigate();
   const [profile, setProfile] = useState<Profile | null>(null);
-  const { state: { isAuthed } } = useGlobalContext();
+  const { state: { isAuthed, agent, principal } } = useGlobalContext();
 
   useEffect(() => {
     if (!isAuthed) {
@@ -43,6 +45,8 @@ const Console = () => {
         return <ProfileForm profile={profile} />;
       case 'links':
         return <LinksPanel profile={profile} onLinkChange={loadProfile} />;
+      case 'memory':
+        return isAuthed && agent && principal ? <MemoryPanel key={principal.toText()} agent={agent} owner={principal.toText()} /> : null;
       case 'blocks':
         return <BlocksPanel />;
       default:
@@ -59,7 +63,7 @@ const Console = () => {
             <span className="section-eyebrow">OneBlock workspace</span>
             <h1>Identity workspace</h1>
             <p>
-              Curate your public identity, connect source profiles, and add provenance-bearing life blocks from one operating context.
+              Manage your public identity, connected sources, life blocks, and private memory storage.
             </p>
           </div>
           <div className="console-context" aria-label="Current profile">
