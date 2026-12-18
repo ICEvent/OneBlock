@@ -193,7 +193,7 @@ const ProfilePage = () => {
                           <span>{blockDate(latestUpdate.created_at)}</span>
                         </div>
                       </div>
-                      <NavLink to={`/${profile.id}`}>View public chain →</NavLink>
+                      <NavLink to={`/chain/${encodeURIComponent(profile.id)}`}>View public chain →</NavLink>
                     </div>
                     <p className="profile-latest-update-text">{latestUpdate.narrative[0]}</p>
                     {latestUpdate.evidence_refs.length > 0 && (
