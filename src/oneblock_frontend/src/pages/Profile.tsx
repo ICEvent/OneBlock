@@ -12,6 +12,7 @@ import ProfileSidebar from "../components/ProfileSidebar";
 import ScoresOIP from "../components/ScoresOIP";
 import TrustReputation from "../components/TrustReputation";
 import ProfileProvenance from "../components/ProfileProvenance";
+import MemoryPanel from "../components/MemoryPanel";
 import "../styles/Profile.css";
 import "../styles/PageShell.css";
 
@@ -174,10 +175,11 @@ const ProfilePage = () => {
                 </section>
 
                 <nav className="character-nav" aria-label="Character sections">
-                  {[["Overview","person"], ["Journal","auto_stories"], ["Evidence","workspace_premium"], ["Reputation","shield"]].map(([item, icon]) => (
+                  {[["Overview","person"], ["Journal","auto_stories"], ["Evidence","workspace_premium"], ["Reputation","shield"], ...(isOwnProfile ? [["Memory","psychology"]] : [])].map(([item, icon]) => (
                     <button key={item} type="button" aria-pressed={tab === item} onClick={() => setTab(item)}><span className="material-icons" aria-hidden="true">{icon}</span>{item}</button>
                   ))}
                 </nav>
+                {tab === "Memory" && isOwnProfile && agent && <MemoryPanel key={ownerText} agent={agent} owner={ownerText} />}
                 {tab === "Overview" && <section className="character-stats ecosystem-panel">
                   <div><span className="material-icons" aria-hidden="true">workspace_premium</span><span>Profile claims</span><strong>{claims.length}</strong></div>
                   <div><span className="material-icons" aria-hidden="true">groups</span><span>Peer reviews</span><strong>{reviews.length}</strong></div>
