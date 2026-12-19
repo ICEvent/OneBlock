@@ -68,6 +68,36 @@ persistent actor {
   switch (lookup(owner)) { case (?b) b.status == #active and trusted(b.storageCanister) and Trie.get(verifiedEpochs,key(owner),Principal.equal) == ?epoch(b.storageCanister); case null false }
  };
  public shared query ({caller}) func isBindingVerified() : async Bool { verified(caller) };
+ // A personal locator is an owner declaration, not a trusted attestation.
+ // Keep it separate from verified bindings and all gateway/grant eligibility.
+ public type PersonalStorage = { owner : Principal; storageCanister : Principal; storageId : Text; typeVersion : Nat; revision : Nat; updatedAt : Int; enabled : Bool };
+ public type PersonalResult = { #ok : PersonalStorage; #err : Text };
+ var personalStorage : Trie.Trie<Principal, PersonalStorage> = Trie.empty();
+ public shared query ({caller}) func getPersonalStorage() : async ?PersonalStorage {
+  if (Principal.isAnonymous(caller)) return null;
+  Trie.get(personalStorage,key(caller),Principal.equal)
+ };
+ public shared ({caller}) func setPersonalStorage(storageCanister : Principal, storageId : Text, typeVersion : Nat, expectedRevision : Nat) : async PersonalResult {
+  if (Principal.isAnonymous(caller) or Principal.isAnonymous(storageCanister) or storageCanister == Principal.fromText("aaaaa-aa") or Text.size(storageId) == 0 or Text.size(storageId) > 128 or typeVersion != 1) return #err("invalid personal storage");
+  let revision = switch (Trie.get(personalStorage,key(caller),Principal.equal)) { case null 0; case (?p) p.revision };
+  if (revision != expectedRevision) return #err("revision conflict");
+  let p : PersonalStorage = { owner = caller; storageCanister; storageId; typeVersion; revision = revision + 1; updatedAt = Time.now(); enabled = true };
+  personalStorage := Trie.put(personalStorage,key(caller),Principal.equal,p).0;
+  #ok(p)
+ };
+ public shared ({caller}) func disablePersonalStorage(expectedRevision : Nat) : async PersonalResult {
+  if (Principal.isAnonymous(caller)) return #err("unauthenticated");
+  switch (Trie.get(personalStorage,key(caller),Principal.equal)) {
+   case null #err("not found");
+   case (?p) {
+    if (p.revision != expectedRevision) return #err("revision conflict");
+    let next : PersonalStorage = { p with enabled = false; revision = p.revision + 1; updatedAt = Time.now() };
+    personalStorage := Trie.put(personalStorage,key(caller),Principal.equal,next).0;
+    #ok(next)
+   }
+  }
+ };
+
  public type Operation = { #read; #search; #propose };
  public type Grant = { owner : Principal; grantee : Principal; namespace : Text; operations : [Operation]; expiresAt : Int; maxRecords : Nat; bindingRevision : Nat; revision : Nat; revoked : Bool };
  public type GrantResult = { #ok : Grant; #err : Text };
