@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Actor } from '@dfinity/agent';
 import { Principal } from '@dfinity/principal';
+import MemoryRecovery from './MemoryRecovery';
 
 const registryId = 'xmbkd-5qaaa-aaaal-as2iq-cai';
 const defaultProvider = '5pqgi-saaaa-aaaal-aaavq-cai';
@@ -119,7 +120,7 @@ export default function MemoryPanel({agent, owner}: {agent: any; owner: string})
     } catch (e: any) {setError(String(e.message || e));}
     finally {setBusy(false); if (reloadBinding) setRefresh(n => n + 1);}
   }
-  return <section className="ecosystem-panel profile-model-card">
+  return <><section className="ecosystem-panel profile-model-card">
     <span className="section-eyebrow">Private workspace</span>
     <h3>My Memory</h3>
     <p>Choose your own compatible storage provider. No memory contents or keys are sent by this screen.</p>
@@ -158,5 +159,5 @@ export default function MemoryPanel({agent, owner}: {agent: any; owner: string})
     </>}
     <button disabled={busy} onClick={() => {setError(''); setRefresh(n => n + 1);}}>Refresh</button>
     <p>Memory content and AI access are not enabled in this screen.</p>
-  </section>;
+  </section><MemoryRecovery key={owner}/></>;
 }
