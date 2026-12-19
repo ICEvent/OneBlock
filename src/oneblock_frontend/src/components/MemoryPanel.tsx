@@ -3,7 +3,7 @@ import { Actor } from '@dfinity/agent';
 import { Principal } from '@dfinity/principal';
 
 const registryId = 'xmbkd-5qaaa-aaaal-as2iq-cai';
-const storageId = '5pqgi-saaaa-aaaal-aaavq-cai';
+const defaultProvider = '5pqgi-saaaa-aaaal-aaavq-cai';
 const registryIDL = ({IDL}: any) => {
   const Binding = IDL.Record({owner: IDL.Principal, storageCanister: IDL.Principal, storageId: IDL.Text, typeVersion: IDL.Nat, revision: IDL.Nat, updatedAt: IDL.Int, status: IDL.Variant({pending: IDL.Null, active: IDL.Null, disabled: IDL.Null})});
   const Result = IDL.Variant({ok: Binding, err: IDL.Text});
@@ -26,70 +26,107 @@ const storageIDL = ({IDL}: any) => {
 
 export default function MemoryPanel({agent, owner}: {agent: any; owner: string}) {
   const [data, setData] = useState<any>(null);
+  const [provider, setProvider] = useState(defaultProvider);
+  const [custom, setCustom] = useState('');
+  const [instances, setInstances] = useState<any[]>([]);
+  const [loadedProvider, setLoadedProvider] = useState('');
   const [selected, setSelected] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
-  const actors = () => ({
-    registry: Actor.createActor<any>(registryIDL, {agent, canisterId: registryId}),
-    storage: Actor.createActor<any>(storageIDL, {agent, canisterId: storageId})
-  });
+  const registry = () => Actor.createActor<any>(registryIDL, {agent, canisterId: registryId});
+  const storage = (id: string) => Actor.createActor<any>(storageIDL, {agent, canisterId: id});
   const checkIdentity = async () => {
-    if (!agent || (await agent.getPrincipal()).toText() !== owner || owner === '2vxsx-fae') throw new Error('Sign in as the profile owner.');
+    if (!agent || (await agent.getPrincipal()).toText() !== owner || owner === '2vxsx-fae') throw new Error('Sign in as the owner.');
+  };
+  const canonicalProvider = () => {
+    const id = Principal.fromText(provider === 'custom' ? custom.trim() : provider);
+    if (id.isAnonymous() || id.toText() === 'aaaaa-aa' || id.toText() === registryId) throw new Error('Invalid storage canister.');
+    return id.toText();
   };
   useEffect(() => {
     let live = true;
-    setData(null); setSelected('');
+    setData(null); setInstances([]); setLoadedProvider(''); setSelected('');
     (async () => {
       await checkIdentity();
-      const {registry, storage} = actors();
-      const [binding, verified, instances] = await Promise.all([registry.getBinding(), registry.isBindingVerified(), storage.listStorageInstances()]);
+      const actor = registry();
+      const [binding, verified] = await Promise.all([actor.getBinding(), actor.isBindingVerified()]);
       if (binding[0] && binding[0].owner.toText() !== owner) throw new Error('Binding owner mismatch.');
-      if (live) setData({binding: binding[0], verified, instances: instances.filter((i: any) => i.storageType === 'ice.memory' && i.typeVersion === 1n)});
+      if (live) setData({binding: binding[0], verified});
     })().catch(e => {if (live) setError(String(e.message || e));});
     return () => {live = false;};
   }, [agent, owner, refresh]);
-  async function run(action: 'create' | 'connect' | 'disconnect') {
+  const clearSelection = () => {setInstances([]); setLoadedProvider(''); setSelected(''); setError('');};
+  async function run(action: 'load' | 'create' | 'connect' | 'disconnect') {
     if (busy || !data) return;
     setBusy(true); setError('');
+    let reloadBinding = false;
     try {
       await checkIdentity();
-      const {registry, storage} = actors();
-      if (action === 'create') {
-        const result = await storage.createStorageInstance('Personal Memory', ['ice.memory']);
+      const reg = registry();
+      if (action === 'disconnect') {
+        reloadBinding = true;
+        const result = await reg.disableBinding(data.binding.revision);
         if ('err' in result) throw new Error(result.err);
-      } else if (action === 'disconnect') {
-        const result = await registry.disableBinding(data.binding.revision);
-        if ('err' in result) throw new Error(result.err);
-      } else {
-        if (!data.instances.some((i: any) => i.key.storageId === selected)) throw new Error('Select your Memory Storage.');
-        const result = await registry.setPendingBinding(Principal.fromText(storageId), selected, 1n, data.binding?.revision ?? 0n);
-        if ('err' in result) throw new Error(result.err);
-        await checkIdentity();
-        const ok = await storage.attestMemoryStorage(Principal.fromText(registryId), selected, result.ok.revision);
-        if (!ok) throw new Error('Attestation not confirmed. Refresh and retry after checking provider trust.');
+        return;
       }
+      const id = canonicalProvider();
+      const actor = storage(id);
+      if (action === 'load' || action === 'create') {
+        clearSelection();
+        if (action === 'create') {
+          const result = await actor.createStorageInstance('Personal Memory', ['ice.memory']);
+          if ('err' in result) throw new Error(result.err);
+        }
+        await checkIdentity();
+        const list = await actor.listStorageInstances();
+        setInstances(list.filter((i: any) => i.storageType === 'ice.memory' && i.typeVersion === 1n));
+        setLoadedProvider(id);
+        return;
+      }
+      if (loadedProvider !== id || !instances.some(i => i.key.storageId === selected)) throw new Error('Load and select your Memory Storage first.');
+      if (data.binding && !('disabled' in data.binding.status) && (data.binding.storageCanister.toText() !== id || data.binding.storageId !== selected)) {
+        if (!window.confirm('Replace the current binding? Existing grants will stop applying. No stored data will be moved or deleted.')) return;
+      }
+      if (data.verified && data.binding?.storageCanister.toText() === id && data.binding?.storageId === selected) return;
+      await checkIdentity();
+      reloadBinding = true;
+      const result = await reg.setPendingBinding(Principal.fromText(id), selected, 1n, data.binding?.revision ?? 0n);
+      if ('err' in result) throw new Error(result.err);
+      await checkIdentity();
+      const ok = await actor.attestMemoryStorage(Principal.fromText(registryId), selected, result.ok.revision);
+      if (!ok) throw new Error('Attestation not confirmed. The registry controller must approve this provider. Refresh and retry.');
     } catch (e: any) {setError(String(e.message || e));}
-    finally {setBusy(false); setRefresh(n => n + 1);}
+    finally {setBusy(false); if (reloadBinding) setRefresh(n => n + 1);}
   }
   return <section className="ecosystem-panel profile-model-card">
     <span className="section-eyebrow">Private workspace</span>
     <h3>My Memory</h3>
-    <p>Connect your owner-only IceStorage instance. No memory contents are loaded here.</p>
+    <p>Choose your own compatible storage provider. No memory contents or keys are sent by this screen.</p>
     {error && <p role="alert">{error}</p>}
     {!data && !error && <p role="status">Loading storage connection…</p>}
     {data && <>
       <p>Registry status: <strong>{data.binding ? (data.verified && 'active' in data.binding.status ? 'Verified' : Object.keys(data.binding.status)[0] + ' (not verified)') : 'Unbound'}</strong></p>
       {data.binding && <p>Bound storage: {data.binding.storageId} · {data.binding.storageCanister.toText()}</p>}
-      <label>Memory Storage <select value={selected} disabled={busy} onChange={e => setSelected(e.target.value)}>
-        <option value="">Select storage</option>
-        {data.instances.map((i: any) => <option key={i.key.storageId} value={i.key.storageId}>{i.name} ({i.key.storageId})</option>)}
+      <label>Storage provider <select value={provider} disabled={busy} onChange={e => {setProvider(e.target.value); clearSelection();}}>
+        <option value={defaultProvider}>IceStorage (default)</option>
+        <option value="custom">Custom storage canister</option>
       </select></label>
-      <div className="character-nav">
-        <button disabled={busy || data.instances.length > 0} onClick={() => void run('create')}>Create storage</button>
-        <button disabled={busy || !selected || Boolean(data.verified)} onClick={() => void run('connect')}>Connect / verify</button>
-        <button disabled={busy || !data.binding || 'disabled' in data.binding.status} onClick={() => {if (window.confirm('Disconnect storage? Existing agent grants will no longer apply. Stored objects are not deleted.')) void run('disconnect');}}>Disconnect</button>
-      </div>
+      {provider === 'custom' && <>
+        <label>Storage Canister ID <input value={custom} disabled={busy} onChange={e => {setCustom(e.target.value); clearSelection();}} placeholder="xxxxx-xxxxx-xxxxx-cai" /></label>
+        <p>Use a compatible ice.memory v1 provider. Loading sends an authenticated request to this canister. Registry controller approval is required for verification.</p>
+      </>}
+      {data.binding && <button disabled={busy} onClick={() => {const id = data.binding.storageCanister.toText(); setProvider(id === defaultProvider ? defaultProvider : 'custom'); setCustom(id); clearSelection();}}>Use bound provider</button>}
+      <button disabled={busy} onClick={() => void run('load')}>Load storage instances</button>
+      {loadedProvider && <>
+        <label>Memory Storage <select value={selected} disabled={busy} onChange={e => setSelected(e.target.value)}>
+          <option value="">Select storage</option>
+          {instances.map(i => <option key={i.key.storageId} value={i.key.storageId}>{i.name} ({i.key.storageId})</option>)}
+        </select></label>
+        <button disabled={busy || instances.length > 0} onClick={() => void run('create')}>Create storage</button>
+        <button disabled={busy || !selected || (data.verified && data.binding?.storageCanister.toText() === loadedProvider && data.binding?.storageId === selected)} onClick={() => void run('connect')}>Connect / verify</button>
+      </>}
+      <button disabled={busy || !data.binding || 'disabled' in data.binding.status} onClick={() => {if (window.confirm('Disconnect storage? Existing grants will stop applying. Stored objects are not deleted.')) void run('disconnect');}}>Disconnect</button>
     </>}
     <button disabled={busy} onClick={() => {setError(''); setRefresh(n => n + 1);}}>Refresh</button>
     <p>Memory content and AI access are not enabled in this screen.</p>
