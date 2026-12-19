@@ -159,5 +159,5 @@ export default function MemoryPanel({agent, owner}: {agent: any; owner: string})
     </>}
     <button disabled={busy} onClick={() => {setError(''); setRefresh(n => n + 1);}}>Refresh</button>
     <p>Memory content and AI access are not enabled in this screen.</p>
-  </section><MemoryRecovery key={owner}/></>;
+  </section><MemoryRecovery key={owner + ':' + (data?.personal?.revision ?? 'none')} agent={agent} owner={owner} personal={data?.personal}/></>;
 }
